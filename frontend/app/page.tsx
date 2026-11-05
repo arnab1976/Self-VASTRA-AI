@@ -1,10 +1,31 @@
 "use client";
+
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Boxes, Cpu, Database, FileJson, Layers, Network, ScanSearch, ShieldCheck, Sparkles, Workflow } from "lucide-react";
+import {
+  ArrowRight,
+  Boxes,
+  Cpu,
+  Database,
+  FileJson,
+  Layers,
+  Network,
+  ScanSearch,
+  ShieldCheck,
+  Sparkles,
+  Workflow,
+  LayoutDashboard,
+  Scale,
+  CheckCircle2,
+  Lock,
+  Activity,
+  GitBranch
+} from "lucide-react";
 import Link from "next/link";
 import HeroArt from "@/components/HeroArt";
 import JourneyPreview from "@/components/JourneyPreview";
 import Reveal from "@/components/Reveal";
+import SolutionArchitecture from "@/components/SolutionArchitecture";
 import { NODES } from "@/lib/agents";
 
 const PURPOSE = [
@@ -33,6 +54,26 @@ const STACK = [
 ];
 
 export default function Home() {
+  const [homeTab, setHomeTab] = useState<"overview" | "architecture">("overview");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const hash = window.location.hash;
+      const search = new URLSearchParams(window.location.search);
+      if (hash === "#architecture" || search.get("tab") === "architecture") {
+        setHomeTab("architecture");
+      }
+    }
+  }, []);
+
+  const switchTab = (tab: "overview" | "architecture") => {
+    setHomeTab(tab);
+    if (typeof window !== "undefined") {
+      const url = tab === "architecture" ? "/?tab=architecture#tabs" : "/#tabs";
+      window.history.replaceState(null, "", url);
+    }
+  };
+
   return (
     <main>
       {/* HERO */}
@@ -57,7 +98,10 @@ export default function Home() {
               <Link href="/journey" className="btn btn-primary btn-lg group">
                 Start the journey <ArrowRight size={18} className="transition group-hover:translate-x-1" />
               </Link>
-              <a href="#how" className="btn btn-lg">See how it works</a>
+              <button onClick={() => switchTab("architecture")} className="btn btn-lg border-accent text-accent hover:bg-accentSoft">
+                Solution Architecture
+              </button>
+              <a href="#how" onClick={() => switchTab("overview")} className="btn btn-lg">See how it works</a>
             </motion.div>
             <motion.dl className="mt-10 flex flex-wrap gap-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }}>
               {[["7", "guided steps"], ["3 of 8", "nodes call an LLM"], ["≈ $0.0009", "LLM cost per SKU"]].map(([b, s]) => (
@@ -69,120 +113,193 @@ export default function Home() {
         </div>
       </section>
 
-      {/* OBJECTIVE + PURPOSE */}
-      <section className="border-b border-line bg-surface py-16">
-        <div className="wrap">
-          <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
-            <Reveal><div className="eyebrow">01 · Objective</div><h2 className="mt-2 text-3xl font-bold">Why it exists</h2></Reveal>
-            <Reveal delay={0.1}>
-              <p className="max-w-[48ch] font-display text-[clamp(20px,2.2vw,26px)] font-medium leading-snug">
-                Cut repeated catalogue entry while keeping <mark className="bg-[linear-gradient(transparent_62%,var(--saffron-soft)_62%)] text-ink">every product claim traceable</mark> to an image, a label, a supplier record or a reviewer decision.
-              </p>
-            </Reveal>
+      {/* HOME PAGE TABS */}
+      <div id="tabs" className="sticky top-[53px] z-20 border-b border-line bg-surface/95 backdrop-blur">
+        <div className="wrap flex items-center justify-between py-2.5">
+          <div className="flex gap-2">
+            <button
+              onClick={() => switchTab("overview")}
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition ${
+                homeTab === "overview"
+                  ? "bg-accent text-accentInk shadow-sm"
+                  : "text-ink2 hover:bg-surface2 hover:text-ink"
+              }`}
+            >
+              <LayoutDashboard size={16} />
+              <span>Overview &amp; Experience</span>
+            </button>
+            <button
+              onClick={() => switchTab("architecture")}
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition ${
+                homeTab === "architecture"
+                  ? "bg-accent text-accentInk shadow-sm"
+                  : "text-ink2 hover:bg-surface2 hover:text-ink"
+              }`}
+            >
+              <Workflow size={16} />
+              <span>Solution Architecture</span>
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${homeTab === "architecture" ? "bg-accentInk text-accent" : "bg-accentSoft text-accent"}`}>
+                Deep Dive
+              </span>
+            </button>
           </div>
-          <Reveal className="mt-10"><div className="eyebrow">Purpose</div></Reveal>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {PURPOSE.map((p, i) => (
-              <Reveal key={p.t} delay={i * 0.07}>
-                <motion.div whileHover={{ y: -4 }} className="h-full rounded-xl border border-line bg-bg p-5">
-                  <span className="font-mono text-[11px] text-accent">P{i + 1}</span>
-                  <h3 className="mt-2 text-base font-bold">{p.t}</h3>
-                  <p className="mt-1.5 text-[13.5px] text-ink2">{p.d}</p>
-                </motion.div>
-              </Reveal>
-            ))}
-          </div>
+          <Link href="/journey" className="hidden items-center gap-1.5 rounded-lg border border-accent bg-accentSoft/30 px-3 py-1.5 text-xs font-semibold text-accent transition hover:bg-accentSoft sm:inline-flex">
+            Try Live Journey <ArrowRight size={14} />
+          </Link>
         </div>
-      </section>
+      </div>
 
-      {/* ANIMATED JOURNEY */}
-      <section id="how" className="border-b border-line py-16">
-        <div className="wrap">
-          <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
-            <div><div className="eyebrow">02 · The journey</div><h2 className="mt-2 text-3xl font-bold">Seven steps, one record</h2></div>
-            <p className="max-w-[62ch] text-ink2">Watch a kurta travel from upload to an approved, exportable record. Hover to pause, or click any step.</p>
-          </Reveal>
-          <Reveal><JourneyPreview /></Reveal>
-        </div>
-      </section>
+      {/* TAB CONTENT: SOLUTION ARCHITECTURE */}
+      {homeTab === "architecture" && (
+        <section className="bg-bg">
+          <SolutionArchitecture />
+        </section>
+      )}
 
-      {/* AGENTS */}
-      <section className="border-b border-line bg-surface py-16">
-        <div className="wrap">
-          <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
-            <div><div className="eyebrow">03 · Agents</div><h2 className="mt-2 text-3xl font-bold">A bounded agent graph</h2></div>
-            <p className="max-w-[62ch] text-ink2">Eight nodes run in a fixed order with persisted state. Only three call a model; the rest are code, so the LLM never decides what a rule can measure.</p>
-          </Reveal>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {NODES.map((n, i) => (
-              <Reveal key={n.id} delay={i * 0.05}>
-                <div className={`relative h-full rounded-xl border bg-bg p-4 ${n.type === "llm" ? "border-accent ring-1 ring-accent" : n.type === "human" ? "border-saffron" : "border-line"}`}>
-                  <div className="flex items-center justify-between">
-                    <span className="eyebrow">{String(i + 1).padStart(2, "0")}</span>
-                    <span className={`chip ${n.type === "llm" ? "chip-llm" : n.type === "human" ? "chip-human" : ""}`}>{n.type === "llm" ? "LLM" : n.type === "human" ? "Human" : "Rule"}</span>
+      {/* TAB CONTENT: OVERVIEW & EXPERIENCE */}
+      {homeTab === "overview" && (
+        <>
+          {/* ARCHITECTURE TEASER CARD */}
+          <section className="border-b border-line bg-accentSoft/20 py-8">
+            <div className="wrap">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-accent/20 bg-surface p-5 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 place-items-center rounded-lg bg-accent text-accentInk">
+                    <Workflow size={20} />
                   </div>
-                  <h3 className="mt-2 text-[15px] font-bold">{n.name}</h3>
-                  <p className="mt-1 text-[13px] text-ink2">{n.desc}</p>
-                  <p className="mt-2 text-xs text-ink3">{n.tools}</p>
+                  <div>
+                    <h3 className="text-base font-bold">Looking for the Technical Solution Architecture?</h3>
+                    <p className="text-xs text-ink2">
+                      Review purpose, detailed agent roles, 6 enterprise safety guardrails, step-by-step lifecycle, and complete tech stack breakdown.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => switchTab("architecture")}
+                  className="btn btn-primary btn-sm flex items-center gap-2 text-xs"
+                >
+                  View Solution Architecture Tab <ArrowRight size={14} />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* OBJECTIVE + PURPOSE */}
+          <section className="border-b border-line bg-surface py-16">
+            <div className="wrap">
+              <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
+                <Reveal><div className="eyebrow">01 · Objective</div><h2 className="mt-2 text-3xl font-bold">Why it exists</h2></Reveal>
+                <Reveal delay={0.1}>
+                  <p className="max-w-[48ch] font-display text-[clamp(20px,2.2vw,26px)] font-medium leading-snug">
+                    Cut repeated catalogue entry while keeping <mark className="bg-[linear-gradient(transparent_62%,var(--saffron-soft)_62%)] text-ink">every product claim traceable</mark> to an image, a label, a supplier record or a reviewer decision.
+                  </p>
+                </Reveal>
+              </div>
+              <Reveal className="mt-10"><div className="eyebrow">Purpose</div></Reveal>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                {PURPOSE.map((p, i) => (
+                  <Reveal key={p.t} delay={i * 0.07}>
+                    <motion.div whileHover={{ y: -4 }} className="h-full rounded-xl border border-line bg-bg p-5">
+                      <span className="font-mono text-[11px] text-accent">P{i + 1}</span>
+                      <h3 className="mt-2 text-base font-bold">{p.t}</h3>
+                      <p className="mt-1.5 text-[13.5px] text-ink2">{p.d}</p>
+                    </motion.div>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* ANIMATED JOURNEY */}
+          <section id="how" className="border-b border-line py-16">
+            <div className="wrap">
+              <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
+                <div><div className="eyebrow">02 · The journey</div><h2 className="mt-2 text-3xl font-bold">Seven steps, one record</h2></div>
+                <p className="max-w-[62ch] text-ink2">Watch a kurta travel from upload to an approved, exportable record. Hover to pause, or click any step.</p>
+              </Reveal>
+              <Reveal><JourneyPreview /></Reveal>
+            </div>
+          </section>
+
+          {/* AGENTS */}
+          <section className="border-b border-line bg-surface py-16">
+            <div className="wrap">
+              <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
+                <div><div className="eyebrow">03 · Agents</div><h2 className="mt-2 text-3xl font-bold">A bounded agent graph</h2></div>
+                <p className="max-w-[62ch] text-ink2">Eight nodes run in a fixed order with persisted state. Only three call a model; the rest are code, so the LLM never decides what a rule can measure.</p>
+              </Reveal>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {NODES.map((n, i) => (
+                  <Reveal key={n.id} delay={i * 0.05}>
+                    <div className={`relative h-full rounded-xl border bg-bg p-4 ${n.type === "llm" ? "border-accent ring-1 ring-accent" : n.type === "human" ? "border-saffron" : "border-line"}`}>
+                      <div className="flex items-center justify-between">
+                        <span className="eyebrow">{String(i + 1).padStart(2, "0")}</span>
+                        <span className={`chip ${n.type === "llm" ? "chip-llm" : n.type === "human" ? "chip-human" : ""}`}>{n.type === "llm" ? "LLM" : n.type === "human" ? "Human" : "Rule"}</span>
+                      </div>
+                      <h3 className="mt-2 text-[15px] font-bold">{n.name}</h3>
+                      <p className="mt-1 text-[13px] text-ink2">{n.desc}</p>
+                      <p className="mt-2 text-xs text-ink3">{n.tools}</p>
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* BENEFITS */}
+          <section className="border-b border-line py-16">
+            <div className="wrap">
+              <Reveal className="mb-8"><div className="eyebrow">04 · Benefits</div><h2 className="mt-2 text-3xl font-bold">Who gains what</h2></Reveal>
+              <Reveal>
+                <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+                  <table className="tbl">
+                    <thead><tr><th>User</th><th>What they do</th><th>Benefit</th></tr></thead>
+                    <tbody>
+                      {BENEFITS.map(([u, w, b]) => (
+                        <tr key={u}><td className="whitespace-nowrap font-bold">{u}</td><td className="text-ink2">{w}</td><td className="font-semibold text-good">{b}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* BENEFITS */}
-      <section className="border-b border-line py-16">
-        <div className="wrap">
-          <Reveal className="mb-8"><div className="eyebrow">04 · Benefits</div><h2 className="mt-2 text-3xl font-bold">Who gains what</h2></Reveal>
-          <Reveal>
-            <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-              <table className="tbl">
-                <thead><tr><th>User</th><th>What they do</th><th>Benefit</th></tr></thead>
-                <tbody>
-                  {BENEFITS.map(([u, w, b]) => (
-                    <tr key={u}><td className="whitespace-nowrap font-bold">{u}</td><td className="text-ink2">{w}</td><td className="font-semibold text-good">{b}</td></tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
-          </Reveal>
-        </div>
-      </section>
+          </section>
 
-      {/* TECH STACK */}
-      <section className="border-b border-line bg-surface py-16">
-        <div className="wrap">
-          <Reveal className="mb-8"><div className="eyebrow">05 · Tools &amp; tech stack</div><h2 className="mt-2 text-3xl font-bold">What it is built with</h2></Reveal>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {STACK.map(({ icon: I, k, v }, i) => (
-              <Reveal key={k} delay={i * 0.05}>
-                <div className="flex h-full gap-3 rounded-xl border border-line bg-bg p-4">
-                  <I className="mt-0.5 shrink-0 text-accent" size={20} />
-                  <div><div className="text-sm font-bold">{k}</div><div className="mt-0.5 text-[13px] text-ink2">{v}</div></div>
+          {/* TECH STACK */}
+          <section className="border-b border-line bg-surface py-16">
+            <div className="wrap">
+              <Reveal className="mb-8"><div className="eyebrow">05 · Tools &amp; tech stack</div><h2 className="mt-2 text-3xl font-bold">What it is built with</h2></Reveal>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {STACK.map(({ icon: I, k, v }, i) => (
+                  <Reveal key={k} delay={i * 0.05}>
+                    <div className="flex h-full gap-3 rounded-xl border border-line bg-bg p-4">
+                      <I className="mt-0.5 shrink-0 text-accent" size={20} />
+                      <div><div className="text-sm font-bold">{k}</div><div className="mt-0.5 text-[13px] text-ink2">{v}</div></div>
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+              <Reveal className="mt-6 flex flex-wrap gap-2 text-xs text-ink3">
+                <Network size={14} /> Request path: browser → FastAPI → quarantine → job queue → LangGraph → model gateway → review pause → outbox export
+                <FileJson size={14} className="ml-3" /> Exports: JSON / CSV with attribute-level evidence
+              </Reveal>
+            </div>
+          </section>
+
+          {/* CTA */}
+          <section className="py-16">
+            <div className="wrap">
+              <Reveal>
+                <div className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-accent p-8 text-accentInk">
+                  <div><h2 className="text-3xl font-bold">See it work on a real image</h2><p className="mt-1 opacity-85">Upload your own photos or load a sample bundle and walk all seven steps.</p></div>
+                  <Link href="/journey" className="btn btn-lg border-accentInk bg-accentInk text-accent">Start the journey <ArrowRight size={18} /></Link>
                 </div>
               </Reveal>
-            ))}
-          </div>
-          <Reveal className="mt-6 flex flex-wrap gap-2 text-xs text-ink3">
-            <Network size={14} /> Request path: browser → FastAPI → quarantine → job queue → LangGraph → model gateway → review pause → outbox export
-            <FileJson size={14} className="ml-3" /> Exports: JSON / CSV with attribute-level evidence
-          </Reveal>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="py-16">
-        <div className="wrap">
-          <Reveal>
-            <div className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-accent p-8 text-accentInk">
-              <div><h2 className="text-3xl font-bold">See it work on a real image</h2><p className="mt-1 opacity-85">Upload your own photos or load a sample bundle and walk all seven steps.</p></div>
-              <Link href="/journey" className="btn btn-lg border-accentInk bg-accentInk text-accent">Start the journey <ArrowRight size={18} /></Link>
+              <p className="mt-6 text-xs text-ink3">Based on the Fashion Catalogue Application Blueprint (proposed design). Sample brands and products are fictional.</p>
             </div>
-          </Reveal>
-          <p className="mt-6 text-xs text-ink3">Based on the Fashion Catalogue Application Blueprint (proposed design). Sample brands and products are fictional.</p>
-        </div>
-      </section>
+          </section>
+        </>
+      )}
     </main>
   );
 }

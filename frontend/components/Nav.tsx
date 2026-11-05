@@ -28,6 +28,7 @@ export default function Nav() {
         </Link>
         <nav className="ml-auto flex items-center gap-1">
           {link("/", "Home")}
+          {link("/architecture", "Solution Architecture")}
           {link("/journey", "Journey")}
           <span className="ml-1 hidden items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 font-mono text-[11px] sm:inline-flex" title="Model gateway (set in backend .env)">
             <i className={`h-2 w-2 rounded-full ${offline ? "bg-bad" : model?.provider === "demo" ? "bg-saffron" : "bg-good"}`} />
