@@ -1,0 +1,12 @@
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+pydantic==2.13.5
+pydantic-settings==2.16.2
+SQLAlchemy==2.1.8
+pillow==12.3.0
+numpy==2.5.3
+httpx==0.28.1
+python-multipart==0.0.32
+langgraph==1.2.19
+# PostgreSQL driver (used when VASTRA_DATABASE_URL points at postgres)
+psycopg[binary]==3.2.3

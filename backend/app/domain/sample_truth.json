@@ -1,0 +1,237 @@
+{
+  "files": {
+    "34328f39d96da1f236c7aecaf27788189916ea4a6d76d4dccc36b3c8dd2655f2": {
+      "category": "kurta",
+      "role": "front",
+      "file": "kurta_front.jpg"
+    },
+    "9c42cd8df3fe2822f5ec53bc0fde4f8a092b6201a081ee903638ca96430224f9": {
+      "category": "kurta",
+      "role": "back",
+      "file": "kurta_back.jpg"
+    },
+    "fbe34a4bd7bde557a004b01aea2e59b1c1c49d20ccfa69b6069c51396a091d13": {
+      "category": "kurta",
+      "role": "detail",
+      "file": "kurta_neckline_detail.jpg"
+    },
+    "eb635cc31cdb75a8f3ef002d98b8f6251ef05427038e80cd4c6a83a048d70e96": {
+      "category": "kurta",
+      "role": "label",
+      "file": "kurta_label.jpg"
+    },
+    "2c00cbcb1bb6dd92b8e72cd5a37f6259f367ccb065f171499ecdbab4094ee867": {
+      "category": "shirt",
+      "role": "front",
+      "file": "shirt_front.jpg"
+    },
+    "69ded222960ca27632f2d3e42bb1dab15cd98d2d963ce7db576a19de6ca6b7fa": {
+      "category": "shirt",
+      "role": "back",
+      "file": "shirt_back.jpg"
+    },
+    "354d0da36585466471d648099f41281348b671057eaf9d5ef6b2ad41043f5e92": {
+      "category": "shirt",
+      "role": "detail",
+      "file": "shirt_collar_detail.jpg"
+    },
+    "19ca1654947f1d60c0ba6ca55eace6511570ab1597b724ab1f09456a0f2e5740": {
+      "category": "shirt",
+      "role": "label",
+      "file": "shirt_label.jpg"
+    },
+    "39ff5e4c48f21401bdc0540df1cbfc2de27af56b95eab2a5efb5fb1c9215737c": {
+      "category": "sneakers",
+      "role": "side",
+      "file": "sneaker_side.jpg"
+    },
+    "95ff3011696e976d192b9b634719fdc119b4cbccf36434e1c6e309ed925b7b80": {
+      "category": "sneakers",
+      "role": "top",
+      "file": "sneaker_top.jpg"
+    },
+    "ee0accfe5aa5d2e6eb088810c3a40baf20cb3ad68fd736b1db642eca0f1e6d10": {
+      "category": "sneakers",
+      "role": "label",
+      "file": "sneakers_label.jpg"
+    },
+    "db7302b26b8d119e6983ec93dfe5417d987b04724a45a7f11876961f2ee0b6e8": {
+      "category": "handbag",
+      "role": "front",
+      "file": "tote_front.jpg"
+    },
+    "56099c4e7d77f12513bb63c580e6a14bd381f055d161322026382bbe20061760": {
+      "category": "handbag",
+      "role": "side",
+      "file": "tote_side.jpg"
+    },
+    "b563a1df5c581eab93e77b397777d039c8b58bcce86b4102decddf1b9ce8d085": {
+      "category": "handbag",
+      "role": "label",
+      "file": "handbag_label.jpg"
+    }
+  },
+  "samples": {
+    "kurta": {
+      "tenant": "Indigo Loom Apparel",
+      "views": {
+        "front": {
+          "category": "kurta",
+          "pattern": "floral print",
+          "neckline": "round neck",
+          "sleeve_length": "three-quarter sleeves",
+          "silhouette": "straight",
+          "length": "knee length"
+        },
+        "back": {
+          "category": "kurta",
+          "pattern": "floral print",
+          "neckline": null,
+          "sleeve_length": "elbow sleeves",
+          "silhouette": "straight",
+          "length": "knee length"
+        },
+        "detail": {
+          "category": null,
+          "pattern": "floral print",
+          "neckline": "round neck",
+          "sleeve_length": null,
+          "silhouette": null,
+          "length": null
+        }
+      },
+      "label": {
+        "text": "INDIGO LOOM\nSIZE M\n100% COTTON\nMADE IN INDIA\nMachine wash cold. Do not bleach. Dry in shade.",
+        "fields": {
+          "material_composition": "100% Cotton",
+          "care_instructions": "Machine wash cold. Do not bleach. Dry in shade.",
+          "country_of_origin": "India",
+          "size": "M"
+        }
+      },
+      "supplier": {
+        "supplier_sku": "IL-KRT-0423",
+        "colour": "Indigo",
+        "material_composition": "100% Cotton",
+        "care_instructions": "Gentle machine wash",
+        "size_range": "S-XXL",
+        "country_of_origin": "India"
+      }
+    },
+    "shirt": {
+      "tenant": "Coastline & Co.",
+      "views": {
+        "front": {
+          "category": "shirt",
+          "pattern": "stripes",
+          "collar": "spread collar",
+          "sleeve_length": "full sleeves",
+          "pocket": "chest pocket",
+          "fit": null
+        },
+        "back": {
+          "category": "shirt",
+          "pattern": "stripes",
+          "collar": null,
+          "sleeve_length": "full sleeves",
+          "pocket": null,
+          "fit": null
+        },
+        "detail": {
+          "category": null,
+          "pattern": "stripes",
+          "collar": "spread collar",
+          "sleeve_length": null,
+          "pocket": null,
+          "fit": null
+        }
+      },
+      "label": {
+        "text": "COASTLINE & CO.\nSIZE 40\n100% COTTON\nMADE IN INDIA\nMachine wash cold. Iron medium.",
+        "fields": {
+          "material_composition": "100% Cotton",
+          "care_instructions": "Machine wash cold. Iron medium.",
+          "country_of_origin": "India",
+          "size": "40"
+        }
+      },
+      "supplier": {
+        "supplier_sku": "CC-SHT-1187",
+        "colour": "Light Blue",
+        "pattern": "stripes",
+        "material_composition": "Cotton blend",
+        "fit": "slim fit",
+        "care_instructions": "Machine wash warm"
+      }
+    },
+    "sneakers": {
+      "tenant": "Stride Works Footwear",
+      "views": {
+        "side": {
+          "category": "sneakers",
+          "fastening": "lace-up",
+          "ankle_height": "low-top",
+          "sole_colour": "white",
+          "toe_shape": "round toe"
+        },
+        "top": {
+          "category": "sneakers",
+          "fastening": "lace-up",
+          "ankle_height": null,
+          "sole_colour": "white",
+          "toe_shape": "round toe"
+        }
+      },
+      "label": {
+        "text": "STRIDE WORKS\nUK 9\nUPPER: SYNTHETIC\nSOLE: RUBBER\nMADE IN INDIA",
+        "fields": {
+          "upper_material": "Synthetic",
+          "sole_material": "Rubber",
+          "country_of_origin": "India",
+          "size": "UK 9"
+        }
+      },
+      "supplier": {
+        "supplier_sku": "SW-SNK-0901",
+        "colour": "Black",
+        "upper_material": "Synthetic leather",
+        "sole_material": "Rubber",
+        "size_range": "UK 6-11"
+      }
+    },
+    "handbag": {
+      "tenant": "Meridian Bags",
+      "views": {
+        "front": {
+          "category": "handbag",
+          "bag_type": "tote bag",
+          "closure": "zip closure",
+          "strap": "double handles",
+          "hardware_colour": "gold-tone"
+        },
+        "side": {
+          "category": "handbag",
+          "bag_type": "tote bag",
+          "closure": null,
+          "strap": "double handles",
+          "hardware_colour": "gold-tone"
+        }
+      },
+      "label": {
+        "text": "MERIDIAN BAGS\nOUTER: PU\nLINING: POLYESTER\n36 x 28 x 12 cm\nMADE IN INDIA",
+        "fields": {
+          "material": "PU",
+          "lining": "Polyester",
+          "country_of_origin": "India",
+          "dimensions": "36 x 28 x 12 cm"
+        }
+      },
+      "supplier": {
+        "supplier_sku": "MB-TOT-0310",
+        "colour": "Camel",
+        "material": "PU",
+        "dimensions": "36 x 28 x 12 cm"
+      }
+    }
+  }
+}

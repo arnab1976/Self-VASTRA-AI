@@ -1,0 +1,188 @@
+"use client";
+import { motion } from "framer-motion";
+import { ArrowRight, Boxes, Cpu, Database, FileJson, Layers, Network, ScanSearch, ShieldCheck, Sparkles, Workflow } from "lucide-react";
+import Link from "next/link";
+import HeroArt from "@/components/HeroArt";
+import JourneyPreview from "@/components/JourneyPreview";
+import Reveal from "@/components/Reveal";
+import { NODES } from "@/lib/agents";
+
+const PURPOSE = [
+  { t: "One engine, many categories", d: "Apparel, footwear and accessories each get their own schema. A handbag needs closure and strap; a sneaker needs fastening and sole." },
+  { t: "Three separate outputs", d: "Image specification, product specification and customer-facing copy are produced and stored separately." },
+  { t: "Configured per tenant", d: "Taxonomies, required attributes, channel rules and prohibited claims are set per retailer and versioned." },
+  { t: "Swappable, low-cost model", d: "A model gateway starts on a cheap vision LLM and can change provider without touching the workflow." },
+  { t: "No claim without evidence", d: "Fabric, certifications, “sustainable” or “premium” are blocked unless a label or supplier record proves them." },
+];
+const BENEFITS = [
+  ["Marketplace seller", "Uploads photos and the label, fixes flagged gaps, approves.", "Faster listing preparation"],
+  ["Brand catalogue team", "Runs a seasonal collection against one taxonomy.", "Consistent filters and copy"],
+  ["Studio QC reviewer", "Checks crops, background and required views against policy.", "Fewer avoidable re-shoots"],
+  ["Retail merchandiser", "Reviews tags and descriptions across categories.", "More searchable products"],
+  ["PIM administrator", "Maps approved attributes into destination schemas.", "Less integration rework"],
+];
+const STACK = [
+  { icon: Layers, k: "Frontend", v: "Next.js 14, React 18, Tailwind CSS, Framer Motion" },
+  { icon: Cpu, k: "API", v: "FastAPI, Pydantic v2, OpenAPI docs at /docs" },
+  { icon: Workflow, k: "Agent workflow", v: "LangGraph StateGraph with checkpointed human-review pause" },
+  { icon: Sparkles, k: "Low-cost LLM", v: "Gemini 2.5 Flash-Lite by default · OpenRouter · Ollama / vLLM (Llama 3.2 Vision)" },
+  { icon: ScanSearch, k: "Image analysis", v: "Pillow + NumPy: Laplacian blur, coverage, k-means colour in CIELAB" },
+  { icon: Database, k: "Data", v: "SQLAlchemy 2 · SQLite locally, PostgreSQL in Docker" },
+  { icon: ShieldCheck, k: "Safety", v: "Quarantine uploads, EXIF stripping, claim rules, idempotent exports, audit trail" },
+  { icon: Boxes, k: "Delivery", v: "Docker Compose; Cloud Run + Cloud SQL ready" },
+];
+
+export default function Home() {
+  return (
+    <main>
+      {/* HERO */}
+      <section className="relative overflow-hidden border-b border-line">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(900px_420px_at_85%_-10%,var(--accent-soft),transparent_60%)]" />
+        <div className="wrap relative grid items-center gap-14 py-14 lg:grid-cols-[1.1fr_0.9fr] lg:py-20">
+          <div>
+            <motion.div className="eyebrow" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>Fashion catalogue intelligence · multi-agent</motion.div>
+            <h1 className="mt-4 text-[clamp(36px,5.2vw,62px)] font-extrabold leading-[1.04] tracking-[-0.025em]">
+              {["Turn", "product", "photos", "into"].map((w, i) => (
+                <motion.span key={w} className="mr-[0.25em] inline-block" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.08, type: "spring", stiffness: 120 }}>{w}</motion.span>
+              ))}
+              <motion.span className="inline-block text-accent" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, type: "spring", stiffness: 120 }}>
+                listings you can prove.
+              </motion.span>
+            </h1>
+            <motion.p className="mt-5 max-w-[56ch] text-lg text-ink2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }}>
+              VASTRA AI reads garment, footwear and accessory photos, checks image quality, extracts attributes, reconciles them with labels and supplier
+              feeds, and drafts channel-ready copy. Every claim stays traceable to an image, a label, a supplier record or a reviewer.
+            </motion.p>
+            <motion.div className="mt-8 flex flex-wrap gap-3" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 }}>
+              <Link href="/journey" className="btn btn-primary btn-lg group">
+                Start the journey <ArrowRight size={18} className="transition group-hover:translate-x-1" />
+              </Link>
+              <a href="#how" className="btn btn-lg">See how it works</a>
+            </motion.div>
+            <motion.dl className="mt-10 flex flex-wrap gap-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }}>
+              {[["7", "guided steps"], ["3 of 8", "nodes call an LLM"], ["≈ $0.0009", "LLM cost per SKU"]].map(([b, s]) => (
+                <div key={s}><dt className="font-display text-2xl font-bold">{b}</dt><dd className="text-xs text-ink3">{s}</dd></div>
+              ))}
+            </motion.dl>
+          </div>
+          <div className="pb-10"><HeroArt /></div>
+        </div>
+      </section>
+
+      {/* OBJECTIVE + PURPOSE */}
+      <section className="border-b border-line bg-surface py-16">
+        <div className="wrap">
+          <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
+            <Reveal><div className="eyebrow">01 · Objective</div><h2 className="mt-2 text-3xl font-bold">Why it exists</h2></Reveal>
+            <Reveal delay={0.1}>
+              <p className="max-w-[48ch] font-display text-[clamp(20px,2.2vw,26px)] font-medium leading-snug">
+                Cut repeated catalogue entry while keeping <mark className="bg-[linear-gradient(transparent_62%,var(--saffron-soft)_62%)] text-ink">every product claim traceable</mark> to an image, a label, a supplier record or a reviewer decision.
+              </p>
+            </Reveal>
+          </div>
+          <Reveal className="mt-10"><div className="eyebrow">Purpose</div></Reveal>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {PURPOSE.map((p, i) => (
+              <Reveal key={p.t} delay={i * 0.07}>
+                <motion.div whileHover={{ y: -4 }} className="h-full rounded-xl border border-line bg-bg p-5">
+                  <span className="font-mono text-[11px] text-accent">P{i + 1}</span>
+                  <h3 className="mt-2 text-base font-bold">{p.t}</h3>
+                  <p className="mt-1.5 text-[13.5px] text-ink2">{p.d}</p>
+                </motion.div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ANIMATED JOURNEY */}
+      <section id="how" className="border-b border-line py-16">
+        <div className="wrap">
+          <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
+            <div><div className="eyebrow">02 · The journey</div><h2 className="mt-2 text-3xl font-bold">Seven steps, one record</h2></div>
+            <p className="max-w-[62ch] text-ink2">Watch a kurta travel from upload to an approved, exportable record. Hover to pause, or click any step.</p>
+          </Reveal>
+          <Reveal><JourneyPreview /></Reveal>
+        </div>
+      </section>
+
+      {/* AGENTS */}
+      <section className="border-b border-line bg-surface py-16">
+        <div className="wrap">
+          <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
+            <div><div className="eyebrow">03 · Agents</div><h2 className="mt-2 text-3xl font-bold">A bounded agent graph</h2></div>
+            <p className="max-w-[62ch] text-ink2">Eight nodes run in a fixed order with persisted state. Only three call a model; the rest are code, so the LLM never decides what a rule can measure.</p>
+          </Reveal>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {NODES.map((n, i) => (
+              <Reveal key={n.id} delay={i * 0.05}>
+                <div className={`relative h-full rounded-xl border bg-bg p-4 ${n.type === "llm" ? "border-accent ring-1 ring-accent" : n.type === "human" ? "border-saffron" : "border-line"}`}>
+                  <div className="flex items-center justify-between">
+                    <span className="eyebrow">{String(i + 1).padStart(2, "0")}</span>
+                    <span className={`chip ${n.type === "llm" ? "chip-llm" : n.type === "human" ? "chip-human" : ""}`}>{n.type === "llm" ? "LLM" : n.type === "human" ? "Human" : "Rule"}</span>
+                  </div>
+                  <h3 className="mt-2 text-[15px] font-bold">{n.name}</h3>
+                  <p className="mt-1 text-[13px] text-ink2">{n.desc}</p>
+                  <p className="mt-2 text-xs text-ink3">{n.tools}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* BENEFITS */}
+      <section className="border-b border-line py-16">
+        <div className="wrap">
+          <Reveal className="mb-8"><div className="eyebrow">04 · Benefits</div><h2 className="mt-2 text-3xl font-bold">Who gains what</h2></Reveal>
+          <Reveal>
+            <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+              <table className="tbl">
+                <thead><tr><th>User</th><th>What they do</th><th>Benefit</th></tr></thead>
+                <tbody>
+                  {BENEFITS.map(([u, w, b]) => (
+                    <tr key={u}><td className="whitespace-nowrap font-bold">{u}</td><td className="text-ink2">{w}</td><td className="font-semibold text-good">{b}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* TECH STACK */}
+      <section className="border-b border-line bg-surface py-16">
+        <div className="wrap">
+          <Reveal className="mb-8"><div className="eyebrow">05 · Tools &amp; tech stack</div><h2 className="mt-2 text-3xl font-bold">What it is built with</h2></Reveal>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {STACK.map(({ icon: I, k, v }, i) => (
+              <Reveal key={k} delay={i * 0.05}>
+                <div className="flex h-full gap-3 rounded-xl border border-line bg-bg p-4">
+                  <I className="mt-0.5 shrink-0 text-accent" size={20} />
+                  <div><div className="text-sm font-bold">{k}</div><div className="mt-0.5 text-[13px] text-ink2">{v}</div></div>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+          <Reveal className="mt-6 flex flex-wrap gap-2 text-xs text-ink3">
+            <Network size={14} /> Request path: browser → FastAPI → quarantine → job queue → LangGraph → model gateway → review pause → outbox export
+            <FileJson size={14} className="ml-3" /> Exports: JSON / CSV with attribute-level evidence
+          </Reveal>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="py-16">
+        <div className="wrap">
+          <Reveal>
+            <div className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-accent p-8 text-accentInk">
+              <div><h2 className="text-3xl font-bold">See it work on a real image</h2><p className="mt-1 opacity-85">Upload your own photos or load a sample bundle and walk all seven steps.</p></div>
+              <Link href="/journey" className="btn btn-lg border-accentInk bg-accentInk text-accent">Start the journey <ArrowRight size={18} /></Link>
+            </div>
+          </Reveal>
+          <p className="mt-6 text-xs text-ink3">Based on the Fashion Catalogue Application Blueprint (proposed design). Sample brands and products are fictional.</p>
+        </div>
+      </section>
+    </main>
+  );
+}
