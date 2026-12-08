@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .api.routes import router
+from .api.sellers import router as sellers_router
 from .config import get_settings
 from .db import init_db
 
@@ -25,6 +26,7 @@ app = FastAPI(title="VASTRA AI API", version="1.0.0", lifespan=lifespan,
               description="Visual Attribute & Specification Tagging for Retail Assets: evidence-backed catalogue records from product photos.")
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 app.include_router(router)
+app.include_router(sellers_router, prefix="/v1")
 
 
 @app.get("/health")

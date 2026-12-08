@@ -100,6 +100,44 @@ class AuditEvent(Base):
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class Seller(Base):
+    """A selling business. The provider approves the account before any booking."""
+    __tablename__ = "sellers"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    business_name: Mapped[str] = mapped_column(String(200))
+    contact_name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(200), unique=True)
+    phone: Mapped[str] = mapped_column(String(40))
+    city: Mapped[str] = mapped_column(String(80))
+    category: Mapped[str] = mapped_column(String(40))
+    catalogues: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    decision_note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Booking(Base):
+    """Prepaid window. Uploads and catalogue runs draw on the paid allowance until ends_at."""
+    __tablename__ = "bookings"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    seller_id: Mapped[str] = mapped_column(ForeignKey("sellers.id"), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="active")
+    days: Mapped[int] = mapped_column(Integer)
+    executions: Mapped[int] = mapped_column(Integer)
+    photographs: Mapped[int] = mapped_column(Integer)
+    catalogues: Mapped[list] = mapped_column(JSON, default=list)
+    executions_used: Mapped[int] = mapped_column(Integer, default=0)
+    photographs_used: Mapped[int] = mapped_column(Integer, default=0)
+    amount_inr: Mapped[int] = mapped_column(Integer)
+    payer_name: Mapped[str] = mapped_column(String(200))
+    payment_ref: Mapped[str] = mapped_column(String(40), unique=True)
+    quote: Mapped[dict] = mapped_column(JSON, default=dict)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class ExportReceipt(Base):
     """Transactional outbox row + receipt. idempotency_key is unique so a retry never double-publishes."""
     __tablename__ = "export_receipts"
@@ -130,5 +168,8 @@ def get_db():
     db = SessionLocal()
     try:
         yield db
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()

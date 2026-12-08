@@ -57,6 +57,8 @@ class JobIn(BaseModel):
     supplier_record: dict[str, Any] = Field(default_factory=dict)
     allow_quality_override: bool = False
     simulate_hallucination: bool = False
+    stepwise: bool = False
+    seller_id: str | None = None
 
 
 class JobAccepted(BaseModel):

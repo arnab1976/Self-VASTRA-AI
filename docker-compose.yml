@@ -5,6 +5,7 @@ services:
       POSTGRES_USER: vastra
       POSTGRES_PASSWORD: vastra
       POSTGRES_DB: vastra
+    ports: ["5455:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U vastra"]

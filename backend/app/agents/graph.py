@@ -111,7 +111,7 @@ def visual(state, em: Emitter, gw: ModelGateway) -> dict:
     cat = state["category"]
     obs: dict[str, dict] = {}
     views = _products(state)
-    em.log("visual", f"{gw.s.llm_model if gw.live else 'Demo agent'} · {len(views)} view(s), one image per request, "
+    em.log("visual", f"{gw.s.llm_model} · {'live request' if gw.live else 'demo, request not sent'} · {len(views)} view(s), one image per request, "
                      f"downscaled to {gw.s.llm_image_max_px}px")
     warning = None
     for a in views:
@@ -146,6 +146,7 @@ def evidence(state, em: Emitter, gw: ModelGateway) -> dict:
         def demo():
             t = samples.truth_for(label_asset["checksum"])
             return {"ocr_text": t["label"]["text"], "fields": dict(t["label"]["fields"])} if t else {"ocr_text": "", "fields": {}}
+        em.log("evidence", f"{gw.s.llm_model} · {'live request' if gw.live else 'demo, request not sent'} · label image, long side at least 1024 px")
         r = gw.json_call(evidence_prompt(cat), label_asset["path"], demo, max_px=max(gw.s.llm_image_max_px, 1024))
         em.usage("evidence", r)
         label = {"ocr_text": str(r.data.get("ocr_text") or ""), "fields": {k: v for k, v in (r.data.get("fields") or {}).items() if v}, "live": r.live}
@@ -173,7 +174,7 @@ def _inject_hallucination(d: dict) -> dict:
 
 def _write(state, em: Emitter, gw: ModelGateway, facts: dict, tag: str) -> tuple[dict, bool]:
     cat, ch = state["category"], state["channel"]
-    em.log("writer", f"{tag}: writing from {len(facts)} confirmed fact(s) via {gw.s.llm_model if gw.live else 'demo writer'}")
+    em.log("writer", f"{tag}: {gw.s.llm_model} · {'live request' if gw.live else 'demo, request not sent'} · text only, {len(facts)} confirmed fact(s), no image")
     r = gw.json_call(writer_prompt(cat, ch, facts, state["claims"]), None, lambda: template_writer(cat, ch, facts))
     em.usage("writer", r)
     d = r.data or {}
@@ -249,7 +250,11 @@ def checkpointer():
 
 
 @lru_cache
-def build_graph():
+def build_graph(stepwise: bool = False):
+    """stepwise pauses after every node so the UI can run one agent at a time.
+
+    The default graph still runs straight through to the human-review interrupt.
+    """
     g = StateGraph(CatalogueState)
     for name, fn in [("intake", intake), ("quality", quality), ("visual", visual), ("evidence", evidence),
                      ("writer", writer), ("validation", validation), ("review", review), ("finalize", finalize)]:
@@ -263,6 +268,8 @@ def build_graph():
     g.add_edge("validation", "review")
     g.add_edge("review", "finalize")
     g.add_edge("finalize", END)
+    if stepwise:
+        return g.compile(checkpointer=checkpointer(), interrupt_after=["intake", "quality", "visual", "evidence", "writer", "validation", "review"])
     return g.compile(checkpointer=checkpointer(), interrupt_before=["review"])
 
 

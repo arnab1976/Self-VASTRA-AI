@@ -12,9 +12,9 @@ const config: Config = {
         bad: "color-mix(in srgb, var(--bad) calc(<alpha-value> * 100%), transparent)", badSoft: "color-mix(in srgb, var(--bad-soft) calc(<alpha-value> * 100%), transparent)", code: "color-mix(in srgb, var(--code-bg) calc(<alpha-value> * 100%), transparent)", codeInk: "color-mix(in srgb, var(--code-ink) calc(<alpha-value> * 100%), transparent)",
       },
       fontFamily: {
-        display: ["'Bricolage Grotesque'", "Segoe UI", "system-ui", "sans-serif"],
-        body: ["Figtree", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        mono: ["'JetBrains Mono'", "ui-monospace", "Menlo", "monospace"],
+        display: ["var(--font-display)"],
+        body: ["var(--font-body)"],
+        mono: ["var(--font-mono)"],
       },
     },
   },

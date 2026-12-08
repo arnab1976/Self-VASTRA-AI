@@ -37,8 +37,9 @@ import {
   FileSpreadsheet
 } from "lucide-react";
 import Link from "next/link";
+import VisionEncoderLab from "@/components/VisionEncoderLab";
 
-type TabId = "overview" | "agents" | "guardrails" | "lifecycle" | "stack" | "sequence";
+type TabId = "overview" | "encoder" | "agents" | "guardrails" | "lifecycle" | "stack" | "sequence";
 
 export default function SolutionArchitecture() {
   const [activeTab, setActiveTab] = useState<TabId>("overview");
@@ -47,6 +48,7 @@ export default function SolutionArchitecture() {
 
   const TABS = [
     { id: "overview", label: "Purpose & Objectives", icon: Scale },
+    { id: "encoder", label: "Vision encoder", icon: Eye },
     { id: "agents", label: "Agent Roles (In Detail)", icon: Workflow },
     { id: "guardrails", label: "Guardrails & Safety", icon: ShieldCheck },
     { id: "lifecycle", label: "Step-by-Step Execution", icon: Activity },
@@ -597,6 +599,33 @@ export default function SolutionArchitecture() {
                   </div>
                 </div>
               </div>
+
+              <div className="card flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="eyebrow flex items-center gap-2 text-accent">
+                    <Eye size={14} />
+                    <span>Vision encoder</span>
+                  </div>
+                  <h2 className="mt-1 text-xl font-bold">Watch a picture become text</h2>
+                  <p className="mt-1 max-w-[62ch] text-sm text-ink2">
+                    Step through the encoder. The photo splits into RGB pixels and each channel is rescaled. Neighbouring pixels are then cut into 2×2 patches: four pixels, twelve normalized numbers. A matrix with four rows multiplies those twelve numbers into a four-number token — mean red, mean green, mean blue, and brightness. Attention mixes the tokens, and a language model writes the colour as text.
+                  </p>
+                </div>
+                <button type="button" className="btn btn-primary" onClick={() => setActiveTab("encoder")}>
+                  Open the vision encoder <ArrowRight size={16} />
+                </button>
+              </div>
+            </motion.div>
+          )}
+
+          {activeTab === "encoder" && (
+            <motion.div
+              key="encoder"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+            >
+              <VisionEncoderLab />
             </motion.div>
           )}
 

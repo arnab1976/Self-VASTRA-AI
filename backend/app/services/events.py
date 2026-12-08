@@ -1,6 +1,7 @@
 """Job progress emitter: node status, log lines, token usage and audit events, written to the database."""
 from __future__ import annotations
 
+from ..config import get_settings
 from ..db import AuditEvent, Job, JobEvent, SessionLocal
 from ..llm.gateway import LLMResult
 
@@ -37,8 +38,13 @@ class Emitter:
             u["tokens_out"] = u.get("tokens_out", 0) + r.tokens_out
             u["cost_usd"] = round(u.get("cost_usd", 0.0) + r.cost_usd, 8)
             u["estimated"] = u.get("estimated", True) and r.estimated
+            model = get_settings().llm_model
+            u["model"] = model
             by = dict(u.get("by_node", {}))
-            by[node] = by.get(node, 0) + r.tokens_in + r.tokens_out
+            prev = by.get(node)
+            calls = (prev.get("calls", 0) if isinstance(prev, dict) else 0) + 1
+            tokens = (prev.get("tokens", 0) if isinstance(prev, dict) else (prev or 0)) + r.tokens_in + r.tokens_out
+            by[node] = {"calls": calls, "tokens": tokens, "model": model}
             u["by_node"] = by
             job.usage = u
             db.commit()

@@ -43,6 +43,11 @@ def _sneaker_title(f: dict) -> str:
     return " ".join(_t(v) for v in [f.get("primary_colour"), f.get("ankle_height"), f.get("fastening"), f.get("category")] if v)
 
 
+def _book_title(f: dict) -> str:
+    base = " ".join(_t(v) for v in [f.get("binding"), f.get("format"), "book"] if v)
+    return base + (f" · {f['primary_colour']}" if f.get("primary_colour") else "")
+
+
 def _bag_title(f: dict) -> str:
     base = " ".join(_t(v) for v in [f.get("primary_colour"), f.get("bag_type")] if v)
     if f.get("strap"):
@@ -99,16 +104,67 @@ CATEGORIES: dict[str, dict] = {
         F("lining", "Lining", "evidence", False),
         F("country_of_origin", "Country of origin", "evidence", False),
         F("dimensions", "Dimensions", "evidence", False)]},
+    "book": {"label": "Book", "family": "Books", "views": ["front", "back", "label"], "fields": [
+        F("category", "Category", "visual", True, ["book"]),
+        F("binding", "Binding", "visual", True, ["hardcover", "paperback"]),
+        F("format", "Format", "visual", True, ["novel", "children's book", "textbook"]),
+        F("primary_colour", "Cover colour", "visual", True, COLOUR_NAMES),
+        F("isbn", "ISBN", "evidence", True),
+        F("author", "Author", "evidence", True),
+        F("publisher", "Publisher", "evidence", False),
+        F("language", "Language", "evidence", False)]},
 }
 
 TITLE_FN: dict[str, Callable[[dict], str]] = {
-    "kurta": _kurta_title, "shirt": _shirt_title, "sneakers": _sneaker_title, "handbag": _bag_title,
+    "kurta": _kurta_title, "shirt": _shirt_title, "sneakers": _sneaker_title, "handbag": _bag_title, "book": _book_title,
 }
 
 CHANNELS: dict[str, dict] = {
-    "marketplace": {"label": "Fashion marketplace", "min_edge": 1000, "aspect": 0.75, "plain_bg": True, "min_cover": 0.20, "title_max": 100, "bullets": 5},
-    "webstore": {"label": "Brand webstore", "min_edge": 800, "aspect": None, "plain_bg": False, "min_cover": 0.15, "title_max": 120, "bullets": 4},
-    "b2b": {"label": "B2B wholesale feed", "min_edge": 600, "aspect": None, "plain_bg": False, "min_cover": 0.10, "title_max": 150, "bullets": 3},
+    "marketplace": {
+        "label": "Fashion marketplace",
+        "definition": "A multi-brand storefront where shoppers compare many sellers. Needs a plain background, a tall 3:4 crop, and five factual bullets.",
+        "min_edge": 1000, "aspect": 0.75, "plain_bg": True, "min_cover": 0.20, "title_max": 100, "bullets": 5,
+    },
+    "webstore": {
+        "label": "Brand webstore",
+        "definition": "The retailer's own website. Lifestyle backgrounds are allowed, the crop is free, and the title can run a little longer.",
+        "min_edge": 800, "aspect": None, "plain_bg": False, "min_cover": 0.15, "title_max": 120, "bullets": 4,
+    },
+    "app": {
+        "label": "Brand mobile app",
+        "definition": "The product page inside the brand's shopping app. The photo should stay sharp on a phone, with a short title for a small header.",
+        "min_edge": 900, "aspect": 0.8, "plain_bg": False, "min_cover": 0.25, "title_max": 70, "bullets": 4,
+    },
+    "social": {
+        "label": "Social shop",
+        "definition": "A shoppable post on a social network. Prefer a square frame and a title short enough to sit in a caption.",
+        "min_edge": 1080, "aspect": 1.0, "plain_bg": False, "min_cover": 0.30, "title_max": 60, "bullets": 3,
+    },
+    "live": {
+        "label": "Live shopping",
+        "definition": "A product card shown during a live stream. Lifestyle photos are fine, and the title must be readable at a glance.",
+        "min_edge": 720, "aspect": None, "plain_bg": False, "min_cover": 0.20, "title_max": 50, "bullets": 3,
+    },
+    "lookbook": {
+        "label": "Lookbook",
+        "definition": "An editorial campaign page. High-resolution images and styled backgrounds are expected. Copy stays shorter than a marketplace listing.",
+        "min_edge": 1600, "aspect": None, "plain_bg": False, "min_cover": 0.15, "title_max": 80, "bullets": 3,
+    },
+    "boutique": {
+        "label": "Reseller boutique",
+        "definition": "A multi-brand boutique that resells this line. Needs a clean product shot and four bullets a shop assistant can read aloud.",
+        "min_edge": 1000, "aspect": 0.75, "plain_bg": True, "min_cover": 0.20, "title_max": 90, "bullets": 4,
+    },
+    "printcat": {
+        "label": "Print catalogue",
+        "definition": "A printed lookbook or line sheet. The photo must be large and on a plain background so it stays sharp on paper.",
+        "min_edge": 2000, "aspect": 0.75, "plain_bg": True, "min_cover": 0.25, "title_max": 80, "bullets": 4,
+    },
+    "b2b": {
+        "label": "B2B wholesale feed",
+        "definition": "A data feed for wholesale buyers. Resolution can be lower, backgrounds can vary, and the title carries more specification.",
+        "min_edge": 600, "aspect": None, "plain_bg": False, "min_cover": 0.10, "title_max": 150, "bullets": 3,
+    },
 }
 
 SUPPLIER_KEY_MAP = {"colour": "primary_colour", "color": "primary_colour", "care": "care_instructions",

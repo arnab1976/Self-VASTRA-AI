@@ -30,15 +30,18 @@ export function StatusChip({ s }: { s: ReconRow["status"] | string }) {
 }
 
 export function Log({ events }: { events: JobEvent[] }) {
-  const tone: Record<string, string> = { warn: "text-[#F2C46B]", error: "text-[#FF8F87]", ok: "text-[#6FE0A6]", debug: "text-[#7C86C6]" };
+  const tone: Record<string, string> = { warn: "log-warn", error: "log-error", ok: "log-ok", debug: "log-muted" };
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [events.length]);
+  const rows: JobEvent[] = [];
+  const seen = new Set<number>();
+  for (const e of events) { if (!seen.has(e.id)) { seen.add(e.id); rows.push(e); } }
+  useEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [rows.length]);
   return (
     <div ref={ref} className="max-h-[300px] overflow-auto rounded-lg bg-code p-3 font-mono text-[11.5px] leading-relaxed text-codeInk" aria-live="polite">
-      {events.length === 0 && <div className="text-[#7C86C6]">Agent activity appears here.</div>}
-      {events.slice(-150).map((e) => (
-        <motion.div key={e.id} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} className={`border-b border-white/5 py-0.5 ${tone[e.level] || ""}`}>
-          <span className="text-[#7C86C6]">{e.ts.slice(11, 19)}</span> <span className="text-[#F2B441]">[{e.node}]</span> {e.message}
+      {rows.length === 0 && <div className="log-muted">Agent activity appears here.</div>}
+      {rows.slice(-150).map((e) => (
+        <motion.div key={e.id} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} className={`border-b border-white/10 py-0.5 ${tone[e.level] || ""}`}>
+          <span className="log-muted">{e.ts.slice(11, 19)}</span> <span className="log-node">[{e.node}]</span> {e.message}
         </motion.div>
       ))}
     </div>

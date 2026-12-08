@@ -1,21 +1,113 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy, Download, Loader2, RotateCcw, Send, Trash2, UploadCloud, X } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AgentRail, AgentStage } from "@/components/journey/AgentGraph";
+import { AgentRail } from "@/components/journey/AgentGraph";
+import AgentRunner, { agentFinished, agentReached } from "@/components/journey/AgentRunner";
 import { Bar, Log, Panel, StatusChip, Val } from "@/components/journey/ui";
-import { api, SAMPLE_BUNDLES, SAMPLE_TENANTS, type Asset, type Config, type Job, type JobEvent, type Product, type Receipt, type Tenant } from "@/lib/api";
+import { api, SAMPLE_BUNDLES, SAMPLE_TENANTS, type Asset, type Config, type Job, type JobEvent, type Product, type Receipt, type SellerAccount, type Tenant } from "@/lib/api";
+import { departmentsFor } from "@/lib/catalogues";
+import { readSellerId } from "@/lib/sellerSession";
 import { NODES, STEPS } from "@/lib/agents";
+import { FASHION_CATEGORIES, type FashionItem } from "@/lib/fashionCategories";
+import { IMAGE_SOURCES } from "@/lib/integrations";
+import { LLM_TASKS, NO_LLM_TASKS, modelName, providerRoute } from "@/lib/llmCall";
+import ChannelPicker from "@/components/ChannelPicker";
+import ExtractSteps from "@/components/ExtractSteps";
 
 const ACTIVE = new Set(["queued", "running", "finalizing"]);
 const usd = (n: number) => (n === 0 ? "$0" : n < 0.01 ? `$${n.toFixed(5)}` : `$${n.toFixed(4)}`);
+
+const FILE_HINTS: { test: RegExp; ids: string[] }[] = [
+  { test: /dress[\s_-]*watch/, ids: ["wa-dress"] },
+  { test: /field[\s_-]*watch/, ids: ["wa-field"] },
+  { test: /watch/, ids: ["wa-strap"] },
+  { test: /shirt/, ids: ["cl-shirt", "af-shirt"] },
+  { test: /kurta|kurti/, ids: ["cl-kurta", "af-kurta"] },
+  { test: /scarf/, ids: ["cl-scarf"] },
+  { test: /sandal/, ids: ["sh-sandal"] },
+  { test: /sneaker|trainer/, ids: ["sh-sneaker", "af-sneaker"] },
+  { test: /necklace/, ids: ["jw-necklace"] },
+  { test: /hoop|earring/, ids: ["jw-hoops"] },
+  { test: /bracelet|bead/, ids: ["jw-bracelet"] },
+  { test: /sling/, ids: ["lg-sling"] },
+  { test: /duffel|weekender/, ids: ["lg-duffel"] },
+  { test: /tote|handbag/, ids: ["lg-tote", "sh-tote"] },
+];
+
+function itemById(id: string) {
+  for (const dept of FASHION_CATEGORIES) {
+    const item = dept.items.find((entry) => entry.id === id);
+    if (item) return { deptId: dept.id, item };
+  }
+  return null;
+}
+
+async function asUploadable(blob: Blob, name: string): Promise<File> {
+  const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  const png = head[0] === 0x89 && head[1] === 0x50;
+  const jpeg = head[0] === 0xff && head[1] === 0xd8;
+  const webp = head[0] === 0x52 && head[1] === 0x49 && head[8] === 0x57;
+  if (png || jpeg || webp) {
+    const type = png ? "image/png" : jpeg ? "image/jpeg" : "image/webp";
+    const ext = png ? ".png" : jpeg ? ".jpg" : ".webp";
+    return new File([blob], name.replace(/\.[^.]+$/, "") + ext, { type });
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const pngBlob = await new Promise<Blob>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth || 800;
+        canvas.height = img.naturalHeight || 600;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) { reject(new Error("Could not read that image.")); return; }
+        ctx.fillStyle = "#f4f1ea";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+        canvas.toBlob((out) => (out ? resolve(out) : reject(new Error("Could not read that image."))), "image/png");
+      };
+      img.onerror = () => reject(new Error("Could not read that image."));
+      img.src = url;
+    });
+    return new File([pngBlob], name.replace(/\.[^.]+$/, "") + ".png", { type: "image/png" });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function itemFromFilename(name: string, currentDeptId: string) {
+  const hint = FILE_HINTS.find((h) => h.test.test(name.toLowerCase()));
+  if (!hint) return null;
+  const pairs = hint.ids.flatMap((id) => {
+    const dept = FASHION_CATEGORIES.find((c) => c.items.some((item) => item.id === id));
+    const item = dept?.items.find((i) => i.id === id);
+    return dept && item ? [{ deptId: dept.id, item }] : [];
+  });
+  return pairs.find((pair) => pair.deptId === currentDeptId) ?? pairs[0] ?? null;
+}
 
 export default function JourneyPage() {
   const [cfg, setCfg] = useState<Config | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [step, setStep] = useState(1);
   const [done, setDone] = useState<Set<number>>(new Set());
-  const [form, setForm] = useState({ name: SAMPLE_TENANTS.kurta, category: "kurta", channel: "marketplace", claims: [] as string[] });
+  const openingItem = FASHION_CATEGORIES[0].items[0];
+  const [form, setForm] = useState({
+    name: SAMPLE_TENANTS[openingItem.schema || "kurta"],
+    category: openingItem.schema || "kurta",
+    channel: "marketplace",
+    claims: [...openingItem.prohibited, ...openingItem.blockedMaterials],
+  });
+  const [deptId, setDeptId] = useState(FASHION_CATEGORIES[0].id);
+  const [pickedId, setPickedId] = useState<string | null>(openingItem.id);
+  const [intakeFile, setIntakeFile] = useState<File | null>(null);
+  const [intakePreview, setIntakePreview] = useState<string | null>(null);
+  const [imageChoice, setImageChoice] = useState<"example" | "source" | "upload">("example");
+  const [sourceId, setSourceId] = useState(IMAGE_SOURCES[0].id);
+  const [imagesReady, setImagesReady] = useState(false);
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [supplier, setSupplier] = useState("");
@@ -27,12 +119,27 @@ export default function JourneyPage() {
   const [product, setProduct] = useState<Product | null>(null);
   const [audit, setAudit] = useState<{ ts: string; actor: string; action: string }[]>([]);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [agentIx, setAgentIx] = useState(0);
+  const [seller, setSeller] = useState<SellerAccount | null>(null);
   const lastEvent = useRef(0);
-  const fileIn = useRef<HTMLInputElement>(null);
+  const polling = useRef(false);
+  const pollAgain = useRef(false);
 
   useEffect(() => {
-    api.config().then((c) => { setCfg(c); setForm((f) => ({ ...f, claims: c.default_claims })); }).catch((e) => setErr(e.message));
+    api.config().then(setCfg).catch((e) => setErr(e.message));
+    const id = readSellerId();
+    if (id) api.seller(id).then(setSeller).catch(() => setSeller(null));
   }, []);
+  const booking = seller?.booking?.status === "active" ? seller.booking : null;
+  const paidDepartments = departmentsFor(booking?.catalogues || []);
+  useEffect(() => {
+    if (!booking || !seller) return;
+    setForm((f) => (f.name === seller.business_name ? f : { ...f, name: seller.business_name }));
+  }, [booking, seller]);
+  const refreshSeller = async () => {
+    if (!seller) return;
+    setSeller(await api.seller(seller.id));
+  };
 
   const finish = (n: number) => setDone((d) => new Set(d).add(n));
   const go = (n: number) => { setStep(n); window.scrollTo({ top: 0, behavior: "smooth" }); };
@@ -45,16 +152,35 @@ export default function JourneyPage() {
 
   // ------- job polling -------
   const poll = useCallback(async (id: string) => {
-    const j = await api.job(id, lastEvent.current);
-    if (j.events.length) { lastEvent.current = j.events[j.events.length - 1].id; setEvents((ev) => [...ev, ...j.events]); }
-    setJob(j);
-    return j;
+    if (polling.current) { pollAgain.current = true; return null; }
+    polling.current = true;
+    try {
+      const j = await api.job(id, lastEvent.current);
+      if (j.events.length) {
+        lastEvent.current = Math.max(lastEvent.current, ...j.events.map((e) => e.id));
+        setEvents((ev) => {
+          const seen = new Set(ev.map((e) => e.id));
+          const add = j.events.filter((e) => !seen.has(e.id));
+          return add.length ? [...ev, ...add] : ev;
+        });
+      }
+      setJob(j);
+      return j;
+    } finally {
+      polling.current = false;
+      if (pollAgain.current) {
+        pollAgain.current = false;
+        queueMicrotask(() => { poll(id).catch((e) => setErr(e.message)); });
+      }
+    }
   }, []);
+  const jobId = job?.job_id;
+  const jobStatus = job?.status;
   useEffect(() => {
-    if (!job || !ACTIVE.has(job.status)) return;
-    const t = setInterval(() => { poll(job.job_id).catch((e) => setErr(e.message)); }, 650);
+    if (!jobId || !jobStatus || !ACTIVE.has(jobStatus)) return;
+    const t = setInterval(() => { poll(jobId).catch((e) => setErr(e.message)); }, 650);
     return () => clearInterval(t);
-  }, [job, poll]);
+  }, [jobId, jobStatus, poll]);
   useEffect(() => {
     if (!job) return;
     if (job.status === "awaiting_review") {
@@ -69,30 +195,80 @@ export default function JourneyPage() {
   }, [job, product]);
 
   // ------- actions -------
+  const dept = FASHION_CATEGORIES.find((c) => c.id === deptId) ?? FASHION_CATEGORIES[0];
+  const picked = dept.items.find((item) => item.id === pickedId) ?? null;
+  const schemaCat = picked?.schema && cfg ? cfg.categories[picked.schema] : undefined;
+  const attributeRows = schemaCat
+    ? schemaCat.fields.map((f) => ({ label: f.label, source: f.source, required: f.required, values: f.values }))
+    : (picked?.fields || []).map((f) => ({ label: f.label, source: f.source, required: f.required, values: f.values ?? null }));
+  const attributeTitle = schemaCat?.label || picked?.name || "";
+  const usingUpload = imageChoice === "upload" && !!intakeFile;
+  const activeSource = IMAGE_SOURCES.find((s) => s.id === sourceId) ?? IMAGE_SOURCES[0];
+  const chooseSource = (id: string) => {
+    const source = IMAGE_SOURCES.find((s) => s.id === id);
+    if (!source) return;
+    setSourceId(id);
+    setImagesReady(false);
+    const match = itemById(source.itemId);
+    if (match) {
+      setDeptId(match.deptId);
+      pickFashionItem(match.item, "source");
+    } else setImageChoice("source");
+  };
+  const chooseIntakeFile = (file: File | null) => {
+    setIntakeFile(file);
+    setImagesReady(false);
+    setImageChoice(file ? "upload" : "example");
+    setIntakePreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return file ? URL.createObjectURL(file) : null;
+    });
+    if (!file) return;
+    const match = itemFromFilename(file.name, deptId);
+    if (!match) return;
+    setDeptId(match.deptId);
+    pickFashionItem(match.item, "upload");
+  };
+  const pickFashionItem = (item: FashionItem, choice: "example" | "source" | "upload" = "example") => {
+    setImageChoice(choice);
+    setPickedId(item.id);
+    setForm((f) => {
+      const category = item.schema ?? f.category;
+      const stillSample = Object.values(SAMPLE_TENANTS).includes(f.name);
+      return {
+        ...f,
+        category,
+        name: booking && seller ? seller.business_name : (item.schema && stillSample ? SAMPLE_TENANTS[item.schema] : f.name),
+        claims: [...item.prohibited, ...item.blockedMaterials],
+      };
+    });
+  };
   const saveConfig = () => run("config", async () => {
     const body = { name: form.name, category: form.category, channel: form.channel, claims: form.claims };
     const t = tenant && tenant.category === form.category ? await api.updateTenant(tenant.id, body) : await api.createTenant(body);
     if (tenant && tenant.category !== form.category) setAssets([]);
     setTenant(t); finish(1); go(2);
   });
-  const uploadFiles = (files: File[]) => run("upload", async () => {
+  const loadImages = () => run("sample", async () => {
     if (!tenant) throw new Error("Save the configuration first.");
-    for (const f of files) {
-      const a = await api.upload(tenant.id, f);
-      setAssets((xs) => (xs.some((x) => x.id === a.id) ? xs : [...xs, a]));
-      if (a.duplicate) setErr(`${f.name} matches an image already uploaded (same SHA-256). Skipped.`);
+    let file: File | null = null;
+    if (imageChoice === "upload" && intakeFile) file = await asUploadable(intakeFile, intakeFile.name);
+    else if (imageChoice === "source") {
+      const blob = await (await fetch(activeSource.sample)).blob();
+      file = await asUploadable(blob, `${activeSource.name}.jpg`);
+    } else if (picked?.image) {
+      const blob = await (await fetch(picked.image)).blob();
+      file = await asUploadable(blob, picked.image.split("/").pop() || "example.png");
     }
-  });
-  const loadSample = () => run("sample", async () => {
-    if (!tenant) throw new Error("Save the configuration first.");
-    const bundle = SAMPLE_BUNDLES[tenant.category];
-    const list: Asset[] = [];
-    for (const [file, role] of bundle) {
-      const blob = await (await fetch(`/samples/${file}`)).blob();
-      list.push(await api.upload(tenant.id, new File([blob], file, { type: "image/jpeg" }), role));
+    if (!file) throw new Error("Choose a fashion example, an image source, or upload a photo first.");
+    if (!booking) throw new Error("Approve the seller, agree the rate card, and pay the prepaid booking before uploading a photograph.");
+    const asset = await api.upload(tenant.id, file, "front", seller?.id);
+    await refreshSeller();
+    setAssets([asset]);
+    setImagesReady(true);
+    if (tenant.category in SAMPLE_BUNDLES && !supplier.trim()) {
+      setSupplier(JSON.stringify(await api.sampleSupplier(tenant.category), null, 2));
     }
-    setAssets(list);
-    setSupplier(JSON.stringify(await api.sampleSupplier(tenant.category), null, 2));
   });
   const setRole = (a: Asset, role: string) => run("role", async () => {
     const u = await api.setRole(a.id, role);
@@ -102,15 +278,23 @@ export default function JourneyPage() {
     if (!tenant) return;
     let rec: Record<string, unknown> = {};
     if (supplier.trim()) { try { rec = JSON.parse(supplier); } catch { throw new Error("Supplier record is not valid JSON. Fix it or clear the box."); } }
-    setEvents([]); lastEvent.current = 0; setValues({}); setProduct(null); setReceipts([]); setAudit([]);
+    setEvents([]); lastEvent.current = 0; setValues({}); setProduct(null); setReceipts([]); setAudit([]); setAgentIx(0);
     setDone((d) => new Set([...d].filter((n) => n <= 2)));
-    const r = await api.createJob({ tenant_id: tenant.id, asset_ids: assets.map((a) => a.id), supplier_record: rec, allow_quality_override: override, simulate_hallucination: opts.hallucinate });
+    if (!booking || booking.executions_remaining < 1) throw new Error("The prepaid booking has no executions left.");
+    const r = await api.createJob({ tenant_id: tenant.id, asset_ids: assets.map((a) => a.id), supplier_record: rec, allow_quality_override: override, simulate_hallucination: opts.hallucinate, stepwise: true, seller_id: seller?.id });
+    await refreshSeller();
     finish(2); go(3);
     await poll(r.job_id);
   });
   const approve = () => run("approve", async () => {
     if (!job?.product_id) return;
     await api.review(job.product_id, values, job.product_version || 1);
+    await poll(job.job_id);
+  });
+  const advance = () => run("advance", async () => {
+    if (!job) return;
+    setJob({ ...job, status: "running", current_node: job.next_node || job.current_node });
+    await api.advance(job.job_id);
     await poll(job.job_id);
   });
   const sendExport = () => run("export", async () => {
@@ -137,6 +321,18 @@ export default function JourneyPage() {
     );
   }
 
+  const llm = { provider: cfg.llm.provider, model: cfg.llm.model, namedModel: cfg.llm.named_model || "" };
+  const named = modelName(llm);
+  const route = cfg.llm.provider === "demo" ? providerRoute("gemini") : providerRoute(cfg.llm.provider);
+  const meterNote = cfg.llm.provider === "demo"
+    ? `Every model call on this run is ${named} through ${route}. The provider is demo, so the gateway does not send the request.`
+    : `Every model call on this run is ${named} through ${route}.`;
+  const callsFor = (id: string) => {
+    const row = job?.usage?.by_node?.[id];
+    if (row && typeof row === "object") return row.calls;
+    return 0;
+  };
+
   return (
     <main>
       <div className="border-b border-line bg-surface">
@@ -159,19 +355,58 @@ export default function JourneyPage() {
         {/* stepper */}
         <nav className="flex gap-1 overflow-x-auto lg:sticky lg:top-20 lg:flex-col">
           {STEPS.map((s) => (
-            <button key={s.n} disabled={!canOpen(s.n)} onClick={() => go(s.n)}
-              className={`relative flex shrink-0 items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-45 ${step === s.n ? "text-ink" : "text-ink2 hover:bg-surface"}`}>
-              {step === s.n && <motion.span layoutId="stepbg" className="absolute inset-0 rounded-xl bg-surface shadow-sm" transition={{ type: "spring", stiffness: 300, damping: 30 }} />}
-              <span className={`relative grid h-7 w-7 place-items-center rounded-full border-2 font-mono text-xs ${done.has(s.n) ? "border-good bg-good text-white" : step === s.n ? "border-accent text-accent" : "border-line bg-surface"}`}>
-                {done.has(s.n) ? <Check size={14} /> : s.n}
-              </span>
-              <span className="relative"><b className="block text-sm font-semibold">{s.title}</b><small className="hidden text-[11px] text-ink3 lg:block">{s.sub}</small></span>
-            </button>
+            <div key={s.n} className="shrink-0 lg:shrink">
+              <button disabled={!canOpen(s.n)} onClick={() => go(s.n)}
+                className={`relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-45 ${step === s.n ? "text-ink" : "text-ink2 hover:bg-surface"}`}>
+                {step === s.n && <motion.span layoutId="stepbg" className="absolute inset-0 rounded-xl bg-surface shadow-sm" transition={{ type: "spring", stiffness: 300, damping: 30 }} />}
+                <span className={`relative grid h-7 w-7 place-items-center rounded-full border-2 font-mono text-xs ${done.has(s.n) ? "border-good bg-good text-white" : step === s.n ? "border-accent text-accent" : "border-line bg-surface"}`}>
+                  {done.has(s.n) ? <Check size={14} /> : s.n}
+                </span>
+                <span className="relative"><b className="block text-sm font-semibold">{s.title}</b><small className="hidden text-[11px] text-ink3 lg:block">{s.sub}</small></span>
+              </button>
+              {s.n === 3 && (
+                <div className="mt-0.5 hidden flex-col pl-9 lg:flex">
+                  {NODES.map((n, i) => {
+                    const reached = agentReached(job, i, status);
+                    const finished = agentFinished(job, n.id);
+                    const running = !!status && ACTIVE.has(status) && (job?.current_node === n.id || (!job?.current_node && n.id === "intake" && status !== "queued"));
+                    const here = step === 3 && agentIx === i;
+                    const ready = job?.next_node === n.id && !finished && !running;
+                    return (
+                      <button key={n.id} type="button" disabled={!reached || !canOpen(3)} aria-current={here ? "step" : undefined}
+                        onClick={() => { setAgentIx(i); if (step !== 3) setStep(3); }}
+                        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-left text-[12px] font-medium disabled:cursor-not-allowed disabled:opacity-40 ${here ? "bg-surface text-ink shadow-sm" : ready ? "text-accent" : "text-ink2 hover:bg-surface hover:text-ink"}`}>
+                        <span className="grid h-3.5 w-3.5 shrink-0 place-items-center" aria-hidden="true">
+                          {running ? <Loader2 className="animate-spin text-accent" size={12} /> : finished ? <Check className="text-good" size={12} /> : <span className={`h-1.5 w-1.5 rounded-full ${ready ? "animate-pulse bg-accent" : "bg-line"}`} />}
+                        </span>
+                        <span className="min-w-0 leading-tight">
+                          <span className="block">{n.name}</span>
+                          {(n.type === "llm" || n.id === "finalize") && <span className="block text-[10px] font-normal text-ink3">{named}</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           ))}
         </nav>
 
         {/* workbench */}
         <section className="min-w-0">
+          {seller && booking && (
+            <div className="mb-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+              <b>{seller.business_name}</b>
+              <span className="text-ink2"> · prepaid {booking.payment_ref} · {booking.executions_remaining} executions left · {booking.photographs_remaining} photographs left · open until {new Date(booking.ends_at).toLocaleDateString("en-IN")}</span>
+            </div>
+          )}
+          {!booking && (
+            <div className="mb-4 rounded-xl border border-line bg-accentSoft px-4 py-3 text-sm">
+              <b>Photographs stay closed until the house is approved and has paid.</b>
+              <p className="mt-1 text-ink2">Sign in from the showroom, or register the house first. After the provider approves it, pay prepaid for the duration and for each department the house opens. Fashion, clothing, shoes, jewellery, watches, luggage and books each have their own price.</p>
+              <Link href="/showroom" className="btn mt-3">Open your showroom</Link>
+            </div>
+          )}
           <AnimatePresence>
             {err && (
               <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mb-4 flex items-start gap-3 rounded-xl bg-badSoft p-3 text-sm text-bad">
@@ -183,28 +418,44 @@ export default function JourneyPage() {
             <motion.div key={step} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.3 }} className="flex flex-col gap-4">
 
               {step === 1 && cat && chan && (<>
-                <Panel eyebrow="Step 1" title="Configure the tenant" right={tenant && <span className="chip">config v1.{tenant.config_version - 1}</span>}>
-                  <div className="eyebrow mb-2">Category template</div>
-                  <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                    {Object.entries(cfg.categories).map(([k, c]) => (
-                      <motion.button key={k} whileHover={{ y: -3 }} whileTap={{ scale: 0.97 }} onClick={() => setForm((f) => ({ ...f, category: k, name: Object.values(SAMPLE_TENANTS).includes(f.name) ? SAMPLE_TENANTS[k] : f.name }))}
-                        className={`overflow-hidden rounded-xl border-2 text-left transition ${form.category === k ? "border-accent" : "border-line"}`}>
+                <Panel eyebrow="Step 1" title={booking && seller ? `Configure ${seller.business_name}` : "Configure the tenant"} right={tenant && <span className="chip">config v1.{tenant.config_version - 1}</span>}>
+                  <div className="text-sm font-semibold text-ink2">1 · Catalogue</div>
+                  <p className="mt-1 text-xs font-normal text-ink3">
+                    {booking
+                      ? "Departments marked your catalogue are the ones this house paid for. Every other department stays here as knowledge, with the same examples and the same agents."
+                      : "Select a department, then select an example. The category schema for that picture is shown below."}
+                  </p>
+                  <label className="mt-2 block text-sm font-semibold text-ink2">Department
+                    <select className="input mt-1" value={deptId} onChange={(e) => {
+                      const next = FASHION_CATEGORIES.find((c) => c.id === e.target.value) ?? FASHION_CATEGORIES[0];
+                      setDeptId(next.id);
+                      pickFashionItem(next.items[0]);
+                    }}>
+                      {FASHION_CATEGORIES.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {booking ? `${c.label} · ${paidDepartments.has(c.id) ? "your catalogue" : "knowledge"}` : c.label}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="mt-1 block text-xs font-normal text-ink3">{dept.note}</span>
+                  </label>
+                  <div className="eyebrow mb-2 mt-4">Top {dept.items.length} items</div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {dept.items.map((item) => (
+                      <button key={item.id} type="button" onClick={() => pickFashionItem(item)}
+                        className={`overflow-hidden rounded-xl border-2 text-left transition ${pickedId === item.id ? "border-accent" : "border-line"}`}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={`/samples/${SAMPLE_BUNDLES[k][0][0]}`} alt="" className="aspect-[4/3] w-full bg-surface2 object-cover" />
-                        <div className="p-2.5"><b className="text-sm">{c.label}</b><div className="text-xs text-ink3">{c.family} · {c.fields.length} fields</div></div>
-                      </motion.button>
+                        <img src={item.image} alt={item.name} className="aspect-[4/3] w-full bg-[#f4f1ea] object-contain" />
+                        <div className="p-2.5">
+                          <b className="text-sm">{item.name}</b>
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {item.prohibited.map((claim) => <span key={claim} className="chip chip-bad">{claim}</span>)}
+                          </div>
+                        </div>
+                      </button>
                     ))}
                   </div>
-                  <div className="mt-5 grid gap-4 md:grid-cols-2">
-                    <label className="text-sm font-semibold text-ink2">Retailer / tenant name<input className="input mt-1" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-                    <label className="text-sm font-semibold text-ink2">Destination channel
-                      <select className="input mt-1" value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value })}>
-                        {Object.entries(cfg.channels).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
-                      </select>
-                      <span className="mt-1 block text-xs font-normal text-ink3">Min {chan.min_edge}px · {chan.aspect ? "3:4" : "any aspect"} · {chan.plain_bg ? "plain background" : "any background"} · title ≤ {chan.title_max} · {chan.bullets} bullets</span>
-                    </label>
-                  </div>
-                  <div className="mt-4 text-sm font-semibold text-ink2">Prohibited claims (blocked unless evidenced)</div>
+                  <div className="mt-4 text-sm font-semibold text-ink2">Prohibited claims (blocked unless evidenced){picked ? ` · ${picked.name}` : ""}</div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     <AnimatePresence>
                       {form.claims.map((c) => (
@@ -216,37 +467,80 @@ export default function JourneyPage() {
                     <input className="w-40 rounded-full border border-dashed border-line bg-transparent px-3 py-0.5 text-xs" placeholder="+ add claim, Enter"
                       onKeyDown={(e) => { const v = (e.target as HTMLInputElement).value.trim().toLowerCase(); if (e.key === "Enter" && v) { setForm({ ...form, claims: [...new Set([...form.claims, v])] }); (e.target as HTMLInputElement).value = ""; } }} />
                   </div>
-                </Panel>
-                <Panel eyebrow="Category schema" title={`${cat.label} attributes`} right={<span className="chip">{cat.fields.filter((f) => f.required).length} required</span>}>
-                  <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Field</th><th>Source policy</th><th>Required</th><th>Allowed values</th></tr></thead><tbody>
-                    {cat.fields.map((f) => (
-                      <tr key={f.key}><td className="whitespace-nowrap font-semibold">{f.label}</td>
-                        <td>{f.source === "visual" ? <span className="chip chip-llm">image</span> : <span className="chip chip-human">label or supplier only</span>}</td>
-                        <td>{f.required ? "Yes" : "—"}</td>
-                        <td className="text-xs text-ink2">{f.values ? f.values.slice(0, 7).join(", ") + (f.values.length > 7 ? ` … (${f.values.length})` : "") : "Free text from evidence"}</td></tr>
-                    ))}</tbody></table></div>
+                  <label className="mt-5 block text-sm font-semibold text-ink2">Retailer / tenant name<input className="input mt-1" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+                  <div className="mt-5 text-sm font-semibold text-ink2">2 · Image source</div>
+                  <p className="mt-1 text-xs text-ink3">Select where the photo comes from. Load Images uses that source&apos;s picture. The external network is not called.</p>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {IMAGE_SOURCES.map((s) => {
+                      const Icon = s.icon;
+                      const on = imageChoice === "source" && s.id === sourceId;
+                      return (
+                        <button key={s.id} type="button" aria-pressed={on} onClick={() => chooseSource(s.id)}
+                          className={`flex items-start gap-2 rounded-xl border p-2.5 text-left ${on ? "border-accent bg-accentSoft" : "border-line bg-surface"}`}>
+                          <Icon size={16} className="mt-0.5 shrink-0 text-accent" />
+                          <span><b className="block text-sm">{s.name}</b><span className="text-xs text-ink3">{s.detail}</span></span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-5 text-sm font-semibold text-ink2">3 · Upload an image</div>
+                  <p className="mt-1 text-xs text-ink3">Choose a photo from this computer. The category schema below follows that file.</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <label className="btn cursor-pointer">
+                      <UploadCloud size={16} /> {usingUpload && intakeFile ? intakeFile.name : "Upload image"}
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { chooseIntakeFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+                    </label>
+                  </div>
+                  <div className="mt-5">
+                    <ChannelPicker channels={cfg.channels} value={form.channel} onChange={(channel) => setForm({ ...form, channel })} />
+                  </div>
+                  {picked && attributeRows.length > 0 && (
+                    <div className="relative mt-4 rounded-xl border border-line bg-bg p-3">
+                      <div className="grid gap-3 sm:grid-cols-[160px_1fr_auto] sm:items-start">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={usingUpload && intakePreview ? intakePreview : imageChoice === "source" ? activeSource.sample : picked.image} alt={usingUpload && intakeFile ? intakeFile.name : picked.name} className="aspect-[4/3] w-full rounded-lg bg-[#f4f1ea] object-contain" />
+                        <div>
+                          <div className="eyebrow">Category schema</div>
+                          <h4 className="mt-1 text-lg font-bold">{attributeTitle} attributes</h4>
+                          <p className="mt-1 text-sm text-ink2">{usingUpload && intakeFile ? `From ${intakeFile.name}, for ${picked.name}.` : imageChoice === "source" ? `From ${activeSource.name}, for ${picked.name}.` : `For the selected ${picked.name}.`}</p>
+                          <div className="mt-2 flex flex-wrap gap-1">{picked.attributes.map((attr) => <span key={attr} className="chip">{attr}</span>)}</div>
+                        </div>
+                        <ExtractSteps
+                          image={usingUpload && intakePreview ? intakePreview : imageChoice === "source" ? activeSource.sample : picked.image}
+                          imageAlt={usingUpload && intakeFile ? intakeFile.name : picked.name}
+                          examples={picked.attributes}
+                          visual={attributeRows.filter((f) => f.source === "visual").map((f) => f.label)}
+                          evidence={attributeRows.filter((f) => f.source !== "visual").map((f) => f.label)}
+                        />
+                      </div>
+                      <div className="mt-3 overflow-x-auto">
+                        <table className="tbl"><thead><tr><th>Field</th><th>Source policy</th><th>Required</th><th>Allowed values</th></tr></thead><tbody>
+                          {attributeRows.map((f) => (
+                            <tr key={f.label}><td className="whitespace-nowrap font-semibold">{f.label}</td>
+                              <td>{f.source === "visual" ? <span className="chip chip-llm">image</span> : <span className="chip chip-human">label or supplier only</span>}</td>
+                              <td>{f.required ? "Yes" : "—"}</td>
+                              <td className="text-xs text-ink2">{f.values && f.values.length ? f.values.slice(0, 7).join(", ") + (f.values.length > 7 ? ` … (${f.values.length})` : "") : "Free text from evidence"}</td></tr>
+                          ))}
+                        </tbody></table>
+                      </div>
+                    </div>
+                  )}
                 </Panel>
                 <div className="flex justify-end"><button className="btn btn-primary" disabled={!!busy} onClick={saveConfig}>{busy === "config" ? <Loader2 className="animate-spin" size={16} /> : null} Save config &amp; continue <ArrowRight size={16} /></button></div>
               </>)}
 
               {step === 2 && tenant && cat && (<>
-                <Panel eyebrow="Step 2" title="Upload the image bundle" right={<span className="chip">{assets.length} file(s)</span>}>
-                  <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const fs = Array.from(e.dataTransfer.files); if (fs.length) uploadFiles(fs); }}
-                    className="rounded-2xl border-2 border-dashed border-line bg-bg p-7 text-center transition hover:border-accent">
-                    <motion.div animate={{ y: [0, -6, 0] }} transition={{ repeat: Infinity, duration: 2.2 }} className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-full bg-accentSoft text-accent"><UploadCloud size={22} /></motion.div>
-                    <h4 className="text-lg font-bold">Drop product photos and the label here</h4>
-                    <p className="text-sm text-ink2">PNG, JPEG or WebP. Include “front”, “back”, “side” or “label” in file names to auto-assign views.</p>
-                    <div className="mt-4 flex flex-wrap justify-center gap-2">
-                      <button className="btn btn-primary" onClick={() => fileIn.current?.click()} disabled={!!busy}><UploadCloud size={16} /> Upload images</button>
-                      <button className="btn" onClick={loadSample} disabled={!!busy}>{busy === "sample" && <Loader2 className="animate-spin" size={16} />} Load {cat.label.toLowerCase()} sample bundle</button>
-                    </div>
-                    <input ref={fileIn} type="file" hidden multiple accept="image/png,image/jpeg,image/webp" onChange={(e) => { const fs = Array.from(e.target.files || []); e.target.value = ""; if (fs.length) uploadFiles(fs); }} />
+                <Panel eyebrow="Step 2" title="Images" right={<span className="chip">{imagesReady ? assets.length : 0} file(s)</span>}>
+                  <p className="text-sm text-ink2">Load Images brings in the picture from the source chosen above: the fashion example, the image source, or the uploaded file.</p>
+                  <div className="mt-4">
+                    <button className="btn btn-primary" onClick={loadImages} disabled={!!busy || !booking || booking.photographs_remaining < 1}>{busy === "sample" && <Loader2 className="animate-spin" size={16} />} Load Images</button>
+                    {!booking && <p className="mt-2 text-xs text-ink3">Load Images opens after the prepaid booking is active.</p>}
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                  {imagesReady && <div className="mt-3 flex flex-wrap gap-1.5">
                     {cat.views.map((v) => <span key={v} className={`chip ${assets.some((a) => a.role === v) ? "chip-good" : "chip-warn"}`}>{assets.some((a) => a.role === v) ? "✓" : "○"} {v}</span>)}
                     <span className="text-xs text-ink3">required views</span>
-                  </div>
-                  <motion.div layout className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                  </div>}
+                  {imagesReady && <motion.div layout className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                     <AnimatePresence>
                       {assets.map((a) => (
                         <motion.div key={a.id} layout initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} className="overflow-hidden rounded-xl border border-line bg-surface">
@@ -263,7 +557,7 @@ export default function JourneyPage() {
                         </motion.div>
                       ))}
                     </AnimatePresence>
-                  </motion.div>
+                  </motion.div>}
                 </Panel>
                 <Panel eyebrow="Supplier feed" title="Supplier record (tenant-scoped adapter)">
                   <textarea className="input min-h-[150px] font-mono text-xs" spellCheck={false} value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder='{"supplier_sku":"…","colour":"…","material_composition":"…"}' />
@@ -275,15 +569,43 @@ export default function JourneyPage() {
                 </Panel>
                 <div className="flex justify-between">
                   <button className="btn" onClick={() => go(1)}><ArrowLeft size={16} /> Back</button>
-                  <button className="btn btn-primary" disabled={!assets.length || !!busy} onClick={() => startJob()}>{busy === "job" && <Loader2 className="animate-spin" size={16} />} Run the agents <ArrowRight size={16} /></button>
+                  <button className="btn btn-primary" disabled={!imagesReady || !assets.length || !!busy} onClick={() => { finish(2); go(3); }}>Continue to agents <ArrowRight size={16} /></button>
                 </div>
               </>)}
 
-              {step === 3 && (<>
-                <Panel eyebrow="Step 3 · LangGraph" title="Agents at work" right={<span className={`chip ${status === "awaiting_review" ? "chip-human" : ACTIVE.has(status || "") ? "chip-llm" : status === "approved" ? "chip-good" : "chip-bad"}`}>{status?.replace(/_/g, " ")}</span>}>
-                  <AgentStage status={job?.node_status || {}} current={job?.current_node || null} />
-                  <div className="mt-5"><Log events={events} /></div>
-                </Panel>
+              {step === 3 && cat && (<>
+                <AgentRunner
+                  key={job?.job_id || "new"}
+                  job={job}
+                  events={events}
+                  assets={assets}
+                  supplier={supplier}
+                  prior={{
+                    page: "Step 2 · Images",
+                    chosen: imageChoice === "upload" && intakeFile
+                      ? `Uploaded file · ${intakeFile.name}`
+                      : imageChoice === "source"
+                        ? `Image source · ${activeSource.name}`
+                        : `Fashion category · ${picked?.name || "selected example"}`,
+                  }}
+                  views={cat.views}
+                  fields={cat.fields}
+                  values={values}
+                  setValues={setValues}
+                  busy={busy}
+                  status={status}
+                  ix={agentIx}
+                  onIndex={setAgentIx}
+                  onRunIntake={() => startJob()}
+                  onAdvance={advance}
+                  onApprove={approve}
+                  onOverride={() => startJob(true)}
+                  product={product}
+                  receipts={receipts}
+                  onExport={sendExport}
+                  exportLinks={product ? { json: api.exportUrl(product.id, "json"), csv: api.exportUrl(product.id, "csv"), channel: chan?.label } : undefined}
+                  llm={llm}
+                />
                 {status === "needs_images" && (
                   <div className="flex flex-wrap items-center gap-3 rounded-xl bg-badSoft p-4 text-sm text-bad">
                     <AlertTriangle size={18} /><span className="flex-1"><b>Request another image.</b> A product photo failed the channel policy. Replace it in step 2, or override (recorded in the audit trail).</span>
@@ -466,9 +788,22 @@ export default function JourneyPage() {
 
         {/* agent rail */}
         <aside className="grid gap-4 lg:sticky lg:top-20">
-          <div className="card p-4"><h4 className="mb-2 flex justify-between text-sm font-bold">Agent graph <span className="text-xs font-normal text-ink3">{status?.replace(/_/g, " ") || "idle"}</span></h4><AgentRail status={job?.node_status || {}} /></div>
+          <div className="card p-4"><h4 className="mb-2 flex justify-between text-sm font-bold">Agent graph <span className="text-xs font-normal text-ink3">{status?.replace(/_/g, " ") || "idle"}</span></h4><AgentRail status={job?.node_status || {}} viewing={step === 3 ? NODES[agentIx]?.id : job?.current_node} nextId={job?.next_node} model={named} /></div>
           <div className="card p-4">
             <h4 className="mb-2 flex justify-between text-sm font-bold">Cost meter <span className="text-xs font-normal text-ink3">{job?.usage?.estimated === false ? "measured" : "estimated"}</span></h4>
+            <p className="mb-2 text-sm font-semibold text-ink">{named}</p>
+            <p className="mb-2 text-xs text-ink2">{meterNote}</p>
+            <ul className="mb-3 grid gap-1.5 text-xs text-ink2">
+              {LLM_TASKS.map((task) => {
+                const calls = callsFor(task.id);
+                return (
+                  <li key={task.id} className="rounded-lg bg-bg px-2 py-1.5">
+                    <b className="text-ink">{task.label}.</b> {named}. {task.how}.{calls > 0 ? ` ${calls} call${calls === 1 ? "" : "s"} this run.` : ""}
+                  </li>
+                );
+              })}
+              <li className="rounded-lg bg-bg px-2 py-1.5"><b className="text-ink">{NO_LLM_TASKS.join(", ")}.</b> No LLM.</li>
+            </ul>
             <div className="grid grid-cols-3 gap-1.5 text-center">
               {[["LLM calls", job?.usage?.calls ?? 0], ["tokens", (job?.usage?.tokens_in ?? 0) + (job?.usage?.tokens_out ?? 0)], ["cost", usd(job?.usage?.cost_usd ?? 0)]].map(([k, v]) => (
                 <div key={String(k)} className="rounded-lg bg-surface2 p-2"><motion.b key={String(v)} initial={{ scale: 1.2 }} animate={{ scale: 1 }} className="block font-mono text-[13px]">{typeof v === "number" ? v.toLocaleString() : v}</motion.b><span className="text-[10.5px] text-ink3">{k}</span></div>
@@ -476,7 +811,7 @@ export default function JourneyPage() {
             </div>
           </div>
           {step !== 3 && <div className="card p-4"><h4 className="mb-2 text-sm font-bold">Agent log</h4><Log events={events} /></div>}
-          <p className="px-1 text-[11px] text-ink3">{NODES.filter((n) => n.type === "llm").length} LLM agents · model set in backend .env</p>
+          <p className="px-1 text-[11px] text-ink3">Visual, Evidence, Writer, and Finalize each call {named}. Intake, image quality, validation, and review do not.</p>
         </aside>
       </div>
     </main>

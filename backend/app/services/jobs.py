@@ -28,11 +28,12 @@ def _cfg(job_id: str) -> dict:
     return {"configurable": {"thread_id": job_id}}
 
 
-def initial_state(job: Job, tenant: Tenant, assets: list[Asset], simulate_hallucination: bool) -> dict:
+def initial_state(job: Job, tenant: Tenant, assets: list[Asset], simulate_hallucination: bool, stepwise: bool = False) -> dict:
     return {
         "tenant_id": tenant.id, "job_id": job.id, "category": tenant.category, "channel": tenant.channel,
         "claims": list(tenant.claims or []), "config_version": tenant.config_version,
         "allow_quality_override": bool(job.allow_quality_override), "simulate_hallucination": simulate_hallucination,
+        "stepwise": stepwise,
         "supplier_record": dict(job.supplier_record or {}),
         "assets": [{"id": a.id, "name": a.filename, "role": a.role, "checksum": a.checksum, "path": a.storage_uri,
                     "width": a.width, "height": a.height, "size": a.size, "mime": a.mime} for a in assets],
@@ -40,10 +41,13 @@ def initial_state(job: Job, tenant: Tenant, assets: list[Asset], simulate_halluc
     }
 
 
-def _save_state(job_id: str, values: dict, status: str | None = None, error: str | None = None) -> None:
+def _save_state(job_id: str, values: dict, status: str | None = None, error: str | None = None, next_node: str | None = None) -> None:
     with SessionLocal() as db:
         job = db.get(Job, job_id)
-        job.state = dict(values)
+        stored = {k: v for k, v in dict(values).items() if k != "stepwise"}
+        if next_node:
+            stored["_next"] = next_node
+        job.state = stored
         if status:
             job.status = status
         if error:
@@ -67,35 +71,91 @@ def _ensure_product(job_id: str, values: dict) -> str:
         return pid
 
 
+def _graph_input(initial: dict) -> dict:
+    return {k: v for k, v in initial.items() if k != "stepwise"}
+
+
+def _settle(job_id: str, graph, em: Emitter) -> None:
+    """Write the pause, halt, or approval that the graph stopped on."""
+    snap = graph.get_state(_cfg(job_id))
+    values = dict(snap.values)
+    nxt = snap.next[0] if snap.next else None
+    if values.get("halt"):
+        _save_state(job_id, values, status=values["halt"], next_node=None)
+        return
+    if nxt == "review":
+        _ensure_product(job_id, values)
+        em.status("review", "paused")
+        _save_state(job_id, values, status="awaiting_review", next_node="review")
+        return
+    if nxt:
+        _save_state(job_id, values, status="awaiting_step", next_node=nxt)
+        return
+    _save_state(job_id, values, status="approved" if values.get("final") else "done", next_node=None)
+    if values.get("final"):
+        _mark_approved(job_id, values)
+
+
+def _mark_approved(job_id: str, values: dict) -> None:
+    with SessionLocal() as db:
+        job = db.get(Job, job_id)
+        if not job or not job.product_id:
+            return
+        p = db.get(Product, job.product_id)
+        fin = values.get("final") or {}
+        if not p or not fin.get("approval_id") or p.approval_id == fin["approval_id"]:
+            return
+        p.status, p.approval_id, p.version = "approved", fin["approval_id"], p.version + 1
+        p.record = build_record(job, p, values)
+        db.commit()
+
+
+def _fail(job_id: str, e: Exception) -> None:
+    log.exception("job %s failed", job_id)
+    with SessionLocal() as db:
+        job = db.get(Job, job_id)
+        job.status, job.error = "failed", f"{type(e).__name__}: {e}"
+        db.commit()
+
+
 def run_job(job_id: str, initial: dict) -> None:
-    graph = build_graph()
+    stepwise = bool(initial.get("stepwise"))
+    graph = build_graph(stepwise)
+    payload = _graph_input(initial)
     em = Emitter(job_id, initial["tenant_id"])
     try:
-        _save_state(job_id, initial, status="running")
+        _save_state(job_id, payload, status="running")
         em.log("intake", f"Job {job_id} started · {CATEGORIES[initial['category']]['label']} · {initial['channel']}")
-        for _ in graph.stream(initial, _cfg(job_id), stream_mode="updates"):
-            values = graph.get_state(_cfg(job_id)).values
-            _save_state(job_id, values)
-        snap = graph.get_state(_cfg(job_id))
-        values = snap.values
-        if values.get("halt"):
-            _save_state(job_id, values, status=values["halt"])
-            return
-        if snap.next and snap.next[0] == "review":
-            _ensure_product(job_id, values)
-            em.status("review", "paused")
-            _save_state(job_id, values, status="awaiting_review")
+        for _ in graph.stream(payload, _cfg(job_id), stream_mode="updates"):
+            _save_state(job_id, graph.get_state(_cfg(job_id)).values)
+        _settle(job_id, graph, em)
     except Exception as e:  # pragma: no cover - surfaced to the client
-        log.exception("job %s failed", job_id)
-        with SessionLocal() as db:
-            job = db.get(Job, job_id)
-            job.status, job.error = "failed", f"{type(e).__name__}: {e}"
-            db.commit()
+        _fail(job_id, e)
+
+
+def advance_job(job_id: str) -> None:
+    """Run exactly the next node of a stepwise job."""
+    with SessionLocal() as db:
+        job = db.get(Job, job_id)
+        tenant_id = job.tenant_id if job else ""
+    graph = build_graph(True)
+    em = Emitter(job_id, tenant_id)
+    try:
+        _save_state_status(job_id, "running")
+        for _ in graph.stream(None, _cfg(job_id), stream_mode="updates"):
+            _save_state(job_id, graph.get_state(_cfg(job_id)).values)
+        _settle(job_id, graph, em)
+    except Exception as e:  # pragma: no cover
+        _fail(job_id, e)
 
 
 def resume_job(job_id: str, decision: dict) -> None:
-    graph = build_graph()
-    em = Emitter(job_id)
+    with SessionLocal() as db:
+        row = db.get(Job, job_id)
+        stepwise = bool((row.usage or {}).get("stepwise")) if row else False
+        tenant_id = row.tenant_id if row else ""
+    graph = build_graph(stepwise)
+    em = Emitter(job_id, tenant_id)
     try:
         _save_state_status(job_id, "finalizing")
         snap = graph.get_state(_cfg(job_id))
@@ -103,29 +163,20 @@ def resume_job(job_id: str, decision: dict) -> None:
             graph.update_state(_cfg(job_id), {"review_decision": decision})
             for _ in graph.stream(None, _cfg(job_id), stream_mode="updates"):
                 _save_state(job_id, graph.get_state(_cfg(job_id)).values)
-            values = graph.get_state(_cfg(job_id)).values
-        else:
-            # No checkpoint in memory (process restarted): replay the remaining nodes from the DB snapshot.
-            em.log("review", "Checkpoint not in memory; resuming from the persisted job state", "warn")
-            with SessionLocal() as db:
-                values = dict(db.get(Job, job_id).state)
-            values["review_decision"] = decision
-            from ..agents.graph import _node
-            for name, fn in RESUME_NODES:
-                values.update(_node(name, fn)(values))
-        _save_state(job_id, values, status="approved")
+            _settle(job_id, graph, em)
+            return
+        # No checkpoint in memory (process restarted): replay the remaining nodes from the DB snapshot.
+        em.log("review", "Checkpoint not in memory; resuming from the persisted job state", "warn")
         with SessionLocal() as db:
-            job = db.get(Job, job_id)
-            p = db.get(Product, job.product_id)
-            p.status, p.approval_id, p.version = "approved", decision["approval_id"], p.version + 1
-            p.record = build_record(job, p, values)
-            db.commit()
+            values = dict(db.get(Job, job_id).state)
+        values["review_decision"] = decision
+        from ..agents.graph import _node
+        for name, fn in RESUME_NODES:
+            values.update(_node(name, fn)(values))
+        _save_state(job_id, values, status="approved", next_node=None)
+        _mark_approved(job_id, values)
     except Exception as e:  # pragma: no cover
-        log.exception("resume %s failed", job_id)
-        with SessionLocal() as db:
-            job = db.get(Job, job_id)
-            job.status, job.error = "failed", f"{type(e).__name__}: {e}"
-            db.commit()
+        _fail(job_id, e)
 
 
 def _save_state_status(job_id: str, status: str) -> None:
@@ -156,6 +207,10 @@ def submit(job_id: str, initial: dict) -> None:
 
 def submit_resume(job_id: str, decision: dict) -> None:
     _pool.submit(resume_job, job_id, decision)
+
+
+def submit_advance(job_id: str) -> None:
+    _pool.submit(advance_job, job_id)
 
 
 def idempotency_key(*parts: str) -> str:

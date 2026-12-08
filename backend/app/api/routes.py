@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import re
@@ -10,6 +11,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -20,6 +22,7 @@ from ..domain.reconcile import apply_review
 from ..llm.gateway import ModelGateway
 from ..schemas import AssetOut, AssetPatch, ExportIn, JobAccepted, JobIn, ReviewIn, TenantIn, TenantOut
 from ..services import jobs as jobsvc
+from .sellers import consume_allowance
 from ..services.events import Emitter
 from ..services.storage import UploadRejected, store_upload
 
@@ -44,6 +47,7 @@ def get_config():
     s = get_settings()
     return {"categories": CATEGORIES, "channels": CHANNELS, "default_claims": DEFAULT_CLAIMS, "roles": ROLES,
             "llm": {"provider": s.llm_provider, "model": s.llm_model if s.llm_provider != "demo" else "demo-agent",
+                    "named_model": s.llm_model,
                     "price_in_per_m": s.llm_price_in_per_m, "price_out_per_m": s.llm_price_out_per_m, "image_max_px": s.llm_image_max_px}}
 
 
@@ -83,7 +87,7 @@ def update_tenant(tenant_id: str, body: TenantIn, db: Session = Depends(get_db))
 
 # ---------- assets ----------
 @router.post("/assets/uploads", response_model=AssetOut)
-async def upload_asset(tenant_id: str = Form(...), role: str | None = Form(None), file: UploadFile = File(...),
+async def upload_asset(tenant_id: str = Form(...), role: str | None = Form(None), seller_id: str | None = Form(None), file: UploadFile = File(...),
                        db: Session = Depends(get_db)):
     _tenant(db, tenant_id)
     raw = await file.read()
@@ -95,12 +99,24 @@ async def upload_asset(tenant_id: str = Form(...), role: str | None = Form(None)
     if existing:
         return _asset_out(existing, duplicate=True)
     name = file.filename or "upload"
+    if seller_id:
+        consume_allowance(db, seller_id, photographs=1, note=name)
     guessed = next((r for r in ROLES if r in name.lower()), None)
-    a = Asset(id=f"img_{stored.checksum[:12]}", tenant_id=tenant_id, checksum=stored.checksum, filename=name, mime=stored.mime,
+    # Id includes the tenant. The same sample bytes are uploaded again after a new
+    # configuration, and a checksum-only id collides with the other tenant's row.
+    asset_id = "img_" + hashlib.sha256(f"{tenant_id}:{stored.checksum}".encode()).hexdigest()[:16]
+    a = Asset(id=asset_id, tenant_id=tenant_id, checksum=stored.checksum, filename=name, mime=stored.mime,
               size=stored.size, width=stored.width, height=stored.height, role=(role if role in ROLES else guessed) or "front",
               storage_uri=stored.path)
     db.add(a)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = db.scalar(select(Asset).where(Asset.tenant_id == tenant_id, Asset.checksum == stored.checksum))
+        if existing:
+            return _asset_out(existing, duplicate=True)
+        raise HTTPException(409, "This image could not be stored. Try the upload again.")
     return _asset_out(a)
 
 
@@ -129,12 +145,15 @@ def create_job(body: JobIn, db: Session = Depends(get_db)):
     assets = [db.get(Asset, i) for i in body.asset_ids]
     if any(a is None or a.tenant_id != t.id for a in assets):
         raise HTTPException(404, "One or more assets not found for this tenant")
-    job = Job(id=jobsvc.new_id("job"), tenant_id=t.id, status="queued", config_version=t.config_version,
+    job_id = jobsvc.new_id("job")
+    if body.seller_id:
+        consume_allowance(db, body.seller_id, executions=1, note=f"{t.name} · {t.category} · {job_id}")
+    job = Job(id=job_id, tenant_id=t.id, status="queued", config_version=t.config_version,
               asset_ids=body.asset_ids, supplier_record=body.supplier_record, allow_quality_override=int(body.allow_quality_override),
-              node_status={}, usage={"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0, "estimated": True})
+              node_status={}, usage={"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0, "estimated": True, "stepwise": body.stepwise})
     db.add(job)
     db.commit()
-    jobsvc.submit(job.id, jobsvc.initial_state(job, t, assets, body.simulate_hallucination))
+    jobsvc.submit(job.id, jobsvc.initial_state(job, t, assets, body.simulate_hallucination, body.stepwise))
     return JobAccepted(job_id=job.id, status="queued")
 
 
@@ -148,12 +167,31 @@ def get_job(job_id: str, after: int = Query(0, ge=0), db: Session = Depends(get_
     product = db.get(Product, job.product_id) if job.product_id else None
     return {
         "job_id": job.id, "tenant_id": job.tenant_id, "status": job.status, "current_node": job.current_node,
+        "next_node": st.get("_next"), "stepwise": bool((job.usage or {}).get("stepwise")),
         "node_status": job.node_status, "usage": job.usage, "error": job.error, "product_id": job.product_id,
         "product_version": product.version if product else None,
         "events": [{"id": e.id, "ts": e.ts.isoformat(), "node": e.node, "level": e.level, "message": e.message} for e in events],
         "result": {k: st.get(k) for k in ("category", "channel", "intake", "quality", "observations", "merged", "category_warning",
                                          "label", "recon", "draft", "final", "halt", "assets")},
     }
+
+
+@router.post("/jobs/{job_id}/advance", status_code=202)
+def advance_job(job_id: str, db: Session = Depends(get_db)):
+    job = db.get(Job, job_id)
+    if not job:
+        raise HTTPException(404, "Job not found")
+    if not (job.usage or {}).get("stepwise"):
+        raise HTTPException(409, "This job runs the whole graph in one pass")
+    if job.status != "awaiting_step":
+        raise HTTPException(409, f"Job is {job.status}, not waiting for the next agent")
+    nxt = (job.state or {}).get("_next")
+    if nxt == "review":
+        raise HTTPException(409, "Human review is next. Approve the record to continue.")
+    job.status = "running"
+    db.commit()
+    jobsvc.submit_advance(job.id)
+    return {"job_id": job.id, "status": "running", "next_node": nxt}
 
 
 @router.get("/jobs/{job_id}/audit")

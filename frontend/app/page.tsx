@@ -22,11 +22,14 @@ import {
   GitBranch
 } from "lucide-react";
 import Link from "next/link";
+import FashionCategories from "@/components/FashionCategories";
 import HeroArt from "@/components/HeroArt";
 import JourneyPreview from "@/components/JourneyPreview";
 import Reveal from "@/components/Reveal";
 import SolutionArchitecture from "@/components/SolutionArchitecture";
+import TenantIntake from "@/components/TenantIntake";
 import { NODES } from "@/lib/agents";
+import type { CatalogueSchema } from "@/lib/fashionCategories";
 
 const PURPOSE = [
   { t: "One engine, many categories", d: "Apparel, footwear and accessories each get their own schema. A handbag needs closure and strap; a sneaker needs fastening and sole." },
@@ -55,6 +58,7 @@ const STACK = [
 
 export default function Home() {
   const [homeTab, setHomeTab] = useState<"overview" | "architecture">("overview");
+  const [intakeSchema, setIntakeSchema] = useState<CatalogueSchema>("kurta");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -81,15 +85,11 @@ export default function Home() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(900px_420px_at_85%_-10%,var(--accent-soft),transparent_60%)]" />
         <div className="wrap relative grid items-center gap-14 py-14 lg:grid-cols-[1.1fr_0.9fr] lg:py-20">
           <div>
-            <motion.div className="eyebrow" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>Fashion catalogue intelligence · multi-agent</motion.div>
-            <h1 className="mt-4 text-[clamp(36px,5.2vw,62px)] font-extrabold leading-[1.04] tracking-[-0.025em]">
-              {["Turn", "product", "photos", "into"].map((w, i) => (
-                <motion.span key={w} className="mr-[0.25em] inline-block" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.08, type: "spring", stiffness: 120 }}>{w}</motion.span>
-              ))}
-              <motion.span className="inline-block text-accent" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, type: "spring", stiffness: 120 }}>
-                listings you can prove.
-              </motion.span>
-            </h1>
+            <motion.div className="eyebrow" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>Fashion catalogue intelligence</motion.div>
+            <motion.h1 className="hero-title mt-5 max-w-[11em]" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.05 }}>
+              Turn product photos
+              <span className="hero-accent">into listings you can prove.</span>
+            </motion.h1>
             <motion.p className="mt-5 max-w-[56ch] text-lg text-ink2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }}>
               VASTRA AI reads garment, footwear and accessory photos, checks image quality, extracts attributes, reconciles them with labels and supplier
               feeds, and drafts channel-ready copy. Every claim stays traceable to an image, a label, a supplier record or a reviewer.
@@ -114,7 +114,7 @@ export default function Home() {
       </section>
 
       {/* HOME PAGE TABS */}
-      <div id="tabs" className="sticky top-[53px] z-20 border-b border-line bg-surface/95 backdrop-blur">
+      <div id="tabs" className="sticky top-14 z-20 border-b border-line bg-surface/95 backdrop-blur">
         <div className="wrap flex items-center justify-between py-2.5">
           <div className="flex gap-2">
             <button
@@ -191,7 +191,7 @@ export default function Home() {
                 <Reveal><div className="eyebrow">01 · Objective</div><h2 className="mt-2 text-3xl font-bold">Why it exists</h2></Reveal>
                 <Reveal delay={0.1}>
                   <p className="max-w-[48ch] font-display text-[clamp(20px,2.2vw,26px)] font-medium leading-snug">
-                    Cut repeated catalogue entry while keeping <mark className="bg-[linear-gradient(transparent_62%,var(--saffron-soft)_62%)] text-ink">every product claim traceable</mark> to an image, a label, a supplier record or a reviewer decision.
+                    Cut repeated catalogue entry while keeping <span className="phrase">every product claim traceable</span> to an image, a label, a supplier record or a reviewer decision.
                   </p>
                 </Reveal>
               </div>
@@ -210,11 +210,43 @@ export default function Home() {
             </div>
           </section>
 
+          {/* FASHION CATEGORIES */}
+          <section id="categories" className="border-b border-line py-16">
+            <div className="wrap">
+              <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
+                <div><div className="eyebrow">02 · Categories</div><h2 className="mt-2 text-3xl font-bold">Fashion departments only</h2></div>
+                <p className="max-w-[62ch] text-ink2">
+                  The marketplace list also contains books, fresh meat, devices and the rest. This box keeps the fashion departments.
+                  Pick one, then click an item. Each department shows its top three examples and the claims that stay blocked.
+                </p>
+              </Reveal>
+              <Reveal>
+                <FashionCategories onSchema={setIntakeSchema} />
+              </Reveal>
+            </div>
+          </section>
+
+          {/* TENANT IMAGE SOURCES */}
+          <section id="intake" className="border-b border-line bg-surface py-16">
+            <div className="wrap">
+              <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
+                <div><div className="eyebrow">03 · Image intake</div><h2 className="mt-2 text-3xl font-bold">Where the tenant&apos;s photos come from</h2></div>
+                <p className="max-w-[62ch] text-ink2">
+                  Choose the external API or library the tenant uses, write the tenant name, and write the destination channel.
+                  Then upload the product photo that should enter the catalogue for that tenant.
+                </p>
+              </Reveal>
+              <Reveal>
+                <TenantIntake schema={intakeSchema} onSchema={setIntakeSchema} />
+              </Reveal>
+            </div>
+          </section>
+
           {/* ANIMATED JOURNEY */}
           <section id="how" className="border-b border-line py-16">
             <div className="wrap">
               <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
-                <div><div className="eyebrow">02 · The journey</div><h2 className="mt-2 text-3xl font-bold">Seven steps, one record</h2></div>
+                <div><div className="eyebrow">04 · The journey</div><h2 className="mt-2 text-3xl font-bold">Seven steps, one record</h2></div>
                 <p className="max-w-[62ch] text-ink2">Watch a kurta travel from upload to an approved, exportable record. Hover to pause, or click any step.</p>
               </Reveal>
               <Reveal><JourneyPreview /></Reveal>
@@ -225,21 +257,21 @@ export default function Home() {
           <section className="border-b border-line bg-surface py-16">
             <div className="wrap">
               <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
-                <div><div className="eyebrow">03 · Agents</div><h2 className="mt-2 text-3xl font-bold">A bounded agent graph</h2></div>
+                <div><div className="eyebrow">05 · Agents</div><h2 className="mt-2 text-3xl font-bold">A bounded agent graph</h2></div>
                 <p className="max-w-[62ch] text-ink2">Eight nodes run in a fixed order with persisted state. Only three call a model; the rest are code, so the LLM never decides what a rule can measure.</p>
               </Reveal>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {NODES.map((n, i) => (
                   <Reveal key={n.id} delay={i * 0.05}>
-                    <div className={`relative h-full rounded-xl border bg-bg p-4 ${n.type === "llm" ? "border-accent ring-1 ring-accent" : n.type === "human" ? "border-saffron" : "border-line"}`}>
+                    <Link href={`/agents/${n.id}`} className={`relative block h-full rounded-xl border bg-bg p-4 no-underline transition hover:-translate-y-0.5 ${n.type === "llm" ? "border-accent ring-1 ring-accent" : n.type === "human" ? "border-saffron" : "border-line"}`}>
                       <div className="flex items-center justify-between">
                         <span className="eyebrow">{String(i + 1).padStart(2, "0")}</span>
                         <span className={`chip ${n.type === "llm" ? "chip-llm" : n.type === "human" ? "chip-human" : ""}`}>{n.type === "llm" ? "LLM" : n.type === "human" ? "Human" : "Rule"}</span>
                       </div>
-                      <h3 className="mt-2 text-[15px] font-bold">{n.name}</h3>
+                      <h3 className="mt-2 text-[15px] font-bold text-ink">{n.name}</h3>
                       <p className="mt-1 text-[13px] text-ink2">{n.desc}</p>
-                      <p className="mt-2 text-xs text-ink3">{n.tools}</p>
-                    </div>
+                      <p className="mt-2 text-xs font-semibold text-accent">Execution architecture</p>
+                    </Link>
                   </Reveal>
                 ))}
               </div>
@@ -249,7 +281,7 @@ export default function Home() {
           {/* BENEFITS */}
           <section className="border-b border-line py-16">
             <div className="wrap">
-              <Reveal className="mb-8"><div className="eyebrow">04 · Benefits</div><h2 className="mt-2 text-3xl font-bold">Who gains what</h2></Reveal>
+              <Reveal className="mb-8"><div className="eyebrow">06 · Benefits</div><h2 className="mt-2 text-3xl font-bold">Who gains what</h2></Reveal>
               <Reveal>
                 <div className="overflow-x-auto rounded-xl border border-line bg-surface">
                   <table className="tbl">
@@ -268,7 +300,7 @@ export default function Home() {
           {/* TECH STACK */}
           <section className="border-b border-line bg-surface py-16">
             <div className="wrap">
-              <Reveal className="mb-8"><div className="eyebrow">05 · Tools &amp; tech stack</div><h2 className="mt-2 text-3xl font-bold">What it is built with</h2></Reveal>
+              <Reveal className="mb-8"><div className="eyebrow">07 · Tools &amp; tech stack</div><h2 className="mt-2 text-3xl font-bold">What it is built with</h2></Reveal>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {STACK.map(({ icon: I, k, v }, i) => (
                   <Reveal key={k} delay={i * 0.05}>

@@ -21,7 +21,7 @@ export default function HeroArt() {
       />
 
       <motion.div
-        className="relative overflow-hidden rounded-3xl border border-line bg-surface shadow-[0_30px_60px_-30px_rgba(20,24,41,0.45)]"
+        className="hero-shadow relative overflow-hidden rounded-3xl border border-line bg-surface"
         initial={{ y: 30, opacity: 0, rotate: -2 }}
         animate={{ y: 0, opacity: 1, rotate: -1.5 }}
         transition={{ type: "spring", stiffness: 80, damping: 14, delay: 0.2 }}

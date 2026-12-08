@@ -1,6 +1,7 @@
 "use client";
 import { motion } from "framer-motion";
 import { Bot, Cog, UserCheck } from "lucide-react";
+import Link from "next/link";
 import { NODES } from "@/lib/agents";
 
 const DOT: Record<string, string> = {
@@ -9,22 +10,24 @@ const DOT: Record<string, string> = {
 };
 const LABEL: Record<string, string> = { idle: "idle", running: "running", done: "done", warn: "attention", paused: "paused for you", fail: "stopped" };
 
-export function AgentRail({ status }: { status: Record<string, string> }) {
+export function AgentRail({ status, viewing, nextId, model }: { status: Record<string, string>; viewing?: string | null; nextId?: string | null; model?: string }) {
   return (
     <ol className="flex flex-col">
       {NODES.map((n, i) => {
         const st = status[n.id] || "idle";
+        const here = viewing === n.id;
+        const ready = nextId === n.id && st === "idle";
         return (
-          <li key={n.id} className="relative flex items-center gap-3 py-1.5">
-            {i < NODES.length - 1 && <span className="absolute left-[8px] top-[26px] h-[calc(100%-14px)] w-[2px] bg-line" />}
+          <li key={n.id} className={`relative flex items-center gap-3 rounded-lg px-1.5 py-1.5 ${here ? "bg-accentSoft" : ""}`}>
+            {i < NODES.length - 1 && <span className="absolute left-[14px] top-[26px] h-[calc(100%-14px)] w-[2px] bg-line" />}
             <motion.span
-              className={`relative z-10 h-[18px] w-[18px] shrink-0 rounded-full border-2 ${DOT[st]}`}
+              className={`relative z-10 h-[18px] w-[18px] shrink-0 rounded-full border-2 ${DOT[st]} ${ready ? "animate-pulse border-accent" : ""}`}
               animate={st === "running" ? { boxShadow: ["0 0 0 0 var(--accent-soft)", "0 0 0 7px var(--accent-soft)", "0 0 0 0 var(--accent-soft)"] } : { boxShadow: "0 0 0 0 transparent" }}
               transition={{ repeat: st === "running" ? Infinity : 0, duration: 1.1 }}
             />
             <span className="min-w-0">
               <b className="block text-[13px] font-semibold leading-tight">{n.short}</b>
-              <small className="text-[11px] text-ink3">{n.type === "llm" ? "LLM" : n.type === "human" ? "human" : "rule-based"} · {LABEL[st]}</small>
+              <small className="text-[11px] text-ink3">{here ? "On this page · " : ready ? "Ready next · " : ""}{n.type === "llm" || n.id === "finalize" ? (model || "LLM") : n.type === "human" ? "No LLM" : "No LLM"} · {LABEL[st]}</small>
             </span>
           </li>
         );
@@ -66,6 +69,7 @@ export function AgentStage({ status, current }: { status: Record<string, string>
               </div>
               <div className="mt-2 text-[13px] font-bold leading-tight">{n.name}</div>
               <div className="text-[11.5px] text-ink3">{n.tools}</div>
+              <Link href={`/agents/${n.id}`} className="mt-1 inline-block text-[11px] font-semibold text-accent">Execution architecture</Link>
               {active && <motion.div className="absolute inset-x-3 bottom-1.5 h-[3px] overflow-hidden rounded bg-accentSoft"><motion.div className="h-full w-1/3 rounded bg-accent" animate={{ x: ["-100%", "300%"] }} transition={{ repeat: Infinity, duration: 1.1 }} /></motion.div>}
             </motion.div>
           );
