@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000">
+  <rect width="800" height="1000" fill="#f4efe6"/>
+  <rect x="60" y="80" width="680" height="840" rx="18" fill="#fffdf8" stroke="#3f3a32" stroke-width="4"/>
+  <text x="400" y="170" text-anchor="middle" font-family="Georgia, serif" font-size="40" font-weight="700" fill="#1c1917">PRODUCT CARE TAG</text>
+  <line x1="140" y1="210" x2="660" y2="210" stroke="#c4b59a" stroke-width="2"/>
+  <text x="120" y="300" font-family="ui-monospace, monospace" font-size="32" fill="#1c1917">FIBRE / UPPER  100% COTTON</text>
+  <text x="120" y="380" font-family="ui-monospace, monospace" font-size="32" fill="#1c1917">CARE  WIPE CLEAN / DRY FLAT</text>
+  <text x="120" y="460" font-family="ui-monospace, monospace" font-size="32" fill="#1c1917">ORIGIN  INDIA</text>
+  <text x="120" y="540" font-family="ui-monospace, monospace" font-size="32" fill="#1c1917">SIZE / FIT  ONE SIZE</text>
+  <text x="120" y="640" font-family="Georgia, serif" font-size="26" fill="#57534e">Matched to scarf, sandal and soft</text>
+  <text x="120" y="690" font-family="Georgia, serif" font-size="26" fill="#57534e">bag accessories. Fibre and care</text>
+  <text x="120" y="740" font-family="Georgia, serif" font-size="26" fill="#57534e">come from this tag, not the photo.</text>
+</svg>

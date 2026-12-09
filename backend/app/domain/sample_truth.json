@@ -20,6 +20,11 @@
       "role": "label",
       "file": "kurta_label.jpg"
     },
+    "2ba6a3765e74dc0c76473ea4aa82387d9f7ef342b2537cb8bbe7b9cf43d5bd7b": {
+      "category": "kurta",
+      "role": "label",
+      "file": "kurta-label.png"
+    },
     "2c00cbcb1bb6dd92b8e72cd5a37f6259f367ccb065f171499ecdbab4094ee867": {
       "category": "shirt",
       "role": "front",
@@ -69,6 +74,36 @@
       "category": "handbag",
       "role": "label",
       "file": "handbag_label.jpg"
+    },
+    "143935e4702881e0b828c7657df09c46a60b53df6b55de9cc0b8b0e31a7131e3": {
+      "category": "jewellery",
+      "role": "front",
+      "file": "bracelet.png"
+    },
+    "dbdf2ebac99c2c45aec939ae837ba76ce90ad4363b7babcd151322f14de4a1b7": {
+      "category": "jewellery",
+      "role": "label",
+      "file": "jewellery-tag.png"
+    },
+    "9fa704c042067e8c9521ed7d2b7d59b222bc34dd16116238214b695dc5f751ef": {
+      "category": "watch",
+      "role": "label",
+      "file": "watch-tag.png"
+    },
+    "27eceb0e264b57b69720643314143d71070c96aac818c6da47734a38b8b2660e": {
+      "category": "scarf",
+      "role": "label",
+      "file": "accessory-care.png"
+    },
+    "ed83073c47ccb5f26c64407693a10d1cf0621c016b39b8998689388ccd3f4d68": {
+      "category": "book",
+      "role": "label",
+      "file": "book-imprint.png"
+    },
+    "c14971bb3896115d6cc34e9e08954dccbaee946227c1e154eb8e5b9ff42df7b3": {
+      "category": "sandal",
+      "role": "label",
+      "file": "sandal-tag.png"
     }
   },
   "samples": {
@@ -231,6 +266,139 @@
         "colour": "Camel",
         "material": "PU",
         "dimensions": "36 x 28 x 12 cm"
+      }
+    },
+    "jewellery": {
+      "tenant": "Bead & Hallmark Co.",
+      "views": {
+        "front": {
+          "category": "beaded bracelet",
+          "primary_colour": "red",
+          "beads": "round beads",
+          "cord": "cord",
+          "strands": "single strand",
+          "chain": null,
+          "clasp": null,
+          "form": null,
+          "finish": null,
+          "sold_as": null,
+          "length": null
+        }
+      },
+      "label": {
+        "text": "JEWELLERY TAG\nMETAL 925 SILVER\nHALLMARK STERLING\nSTONE GLASS BEADS\nORIGIN INDIA",
+        "fields": {
+          "metal_purity": "925 Silver",
+          "hallmark": "Sterling",
+          "stone_name": "Glass beads",
+          "country_of_origin": "India"
+        }
+      },
+      "supplier": {
+        "supplier_sku": "BH-BRC-0102",
+        "colour": "Multi",
+        "stone_name": "Glass beads",
+        "country_of_origin": "India"
+      }
+    },
+    "watch": {
+      "tenant": "Dial & Lug Works",
+      "views": {
+        "front": {
+          "category": "strap watch",
+          "case": "round case",
+          "dial": "analogue dial",
+          "strap_colour": "dark",
+          "hands": "simple hands",
+          "lugs": null,
+          "second_hand": "visible"
+        }
+      },
+      "label": {
+        "text": "WATCH SPEC TAG\nSTRAP GENUINE LEATHER\nMOVEMENT QUARTZ\nWATER 50M / 5ATM\nCASE STAINLESS STEEL",
+        "fields": {
+          "strap_material": "Genuine leather",
+          "movement": "Quartz",
+          "water_resistance": "50M / 5ATM",
+          "country_of_origin": "India"
+        }
+      },
+      "supplier": {
+        "supplier_sku": "DL-WCH-2201",
+        "strap_material": "Leather",
+        "movement": "Quartz"
+      }
+    },
+    "scarf": {
+      "tenant": "Loom & Fringe",
+      "views": {
+        "front": {
+          "category": "printed scarf",
+          "pattern": "floral print",
+          "shape": "rectangle",
+          "primary_colour": "red"
+        }
+      },
+      "label": {
+        "text": "PRODUCT CARE TAG\nFIBRE 100% COTTON\nCARE WIPE CLEAN / DRY FLAT\nORIGIN INDIA",
+        "fields": {
+          "fibre": "100% Cotton",
+          "care_instructions": "Wipe clean / dry flat",
+          "country_of_origin": "India"
+        }
+      },
+      "supplier": {
+        "supplier_sku": "LF-SCF-0404",
+        "fibre": "100% Cotton",
+        "country_of_origin": "India"
+      }
+    },
+    "sandal": {
+      "tenant": "Step & Strap",
+      "views": {
+        "side": {
+          "category": "block-heel sandal",
+          "heel": "block heel",
+          "fastening": "ankle strap",
+          "toe": "open toe",
+          "primary_colour": "tan"
+        }
+      },
+      "label": {
+        "text": "PRODUCT CARE TAG\nUPPER SYNTHETIC\nORIGIN INDIA",
+        "fields": {
+          "upper_material": "Synthetic",
+          "country_of_origin": "India"
+        }
+      },
+      "supplier": {
+        "supplier_sku": "SS-SND-0909",
+        "upper_material": "Synthetic",
+        "colour": "Tan"
+      }
+    },
+    "book": {
+      "tenant": "Paper Lantern Press",
+      "views": {
+        "front": {
+          "category": "book",
+          "binding": "hardcover",
+          "format": "novel",
+          "primary_colour": "navy"
+        }
+      },
+      "label": {
+        "text": "TITLE PAGE / IMPRINT\nAUTHOR A. N. AUTHOR\nPUBLISHER INDIGO PRESS\nISBN 978-0-123456-78-9\nBINDING HARDCOVER",
+        "fields": {
+          "isbn": "978-0-123456-78-9",
+          "author": "A. N. Author",
+          "publisher": "Indigo Press"
+        }
+      },
+      "supplier": {
+        "supplier_sku": "PL-BK-0001",
+        "author": "A. N. Author",
+        "isbn": "978-0-123456-78-9"
       }
     }
   }

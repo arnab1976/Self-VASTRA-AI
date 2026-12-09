@@ -8,6 +8,8 @@ import { AGENT_DETAIL } from "@/lib/agentDetail";
 import { api, type Asset, type Field, type Job, type JobEvent, type Product, type Receipt } from "@/lib/api";
 import { callOnPage, LLM_TASKS, modelName, type LlmInfo } from "@/lib/llmCall";
 import ModelPath from "@/components/ModelPath";
+import ValidationPath from "@/components/ValidationPath";
+import FinalizePath from "@/components/FinalizePath";
 import { Log, StatusChip, Val } from "@/components/journey/ui";
 import QualityExplain from "@/components/QualityExplain";
 import VisualExplain from "@/components/VisualExplain";
@@ -210,9 +212,8 @@ export default function AgentRunner({
           <button key={n.id} disabled={!reached(i)} onClick={() => onIndex(i)} aria-current={i === ix ? "step" : undefined} className={`chip ${i === ix ? "chip-llm" : ""} disabled:opacity-40`}>{i < ix && done(job, n.id) ? "✓ " : ""}{n.short}</button>
         ))}
       </div>
-      {task && (
+      {task && node.id !== "finalize" && (
         <ModelPath
-          mode={node.id === "writer" || node.id === "finalize" ? "text" : "vision"}
           model={named}
           demo={llm.provider === "demo"}
           fromAgent={NODES[ix - 1]?.name || "Upload"}
@@ -222,12 +223,23 @@ export default function AgentRunner({
           calls={usage?.calls ?? 0}
           tokens={usage?.tokens ?? 0}
           how={task.how}
-          agent={node.id === "evidence" || node.id === "writer" || node.id === "finalize" ? node.id : "visual"}
-          facts={Object.values(job?.result.recon || {}).filter((row) => row.status === "confirmed" && row.value).map((row) => ({ label: row.label, value: row.value as string }))}
+          agent={node.id === "evidence" || node.id === "writer" ? node.id : "visual"}
+          facts={Object.values(job?.result.recon || {}).filter((row) => row.status === "confirmed" && row.value).map((row) => ({
+            label: row.label,
+            value: row.value as string,
+            source: row.source === "evidence" ? "label" as const : "image" as const,
+          }))}
           fieldLabel={fields.find((field) => /colour|color/i.test(field.label))?.label || "Primary colour"}
           printed={printed}
           ocrText={job?.result.label?.ocr_text || ""}
+          draft={job?.result.draft?.raw || null}
         />
+      )}
+      {node.id === "validation" && (
+        <ValidationPath fromAgent={NODES[ix - 1]?.name || "Catalogue writer"} toAgent={next?.name || "Human review"} />
+      )}
+      {node.id === "finalize" && (
+        <FinalizePath fromAgent={NODES[ix - 1]?.name || "Human review"} toAgent="Export outbox" model={named} />
       )}
       {note && (
         <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-xl border border-accent/30 bg-accentSoft px-3 py-2 text-sm font-semibold text-accent">

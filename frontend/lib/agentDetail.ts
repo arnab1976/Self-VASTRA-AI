@@ -29,17 +29,17 @@ export const AGENT_DETAIL: Record<string, AgentDetail> = {
   intake: {
     role: "Gatekeeper for the bundle. It decides whether the graph may look at these files at all.",
     description:
-      "Intake is the first LangGraph node. Upload has already quarantined each file, checked its magic bytes, hashed it, and stored an EXIF-free derivative. This node then checks that the bundle contains a product image and the views the category schema requires. It never calls a model.",
+      "Intake is the first LangGraph node. Upload has already quarantined each file, checked its magic bytes, hashed it, and stored an EXIF-free derivative. This node then checks that the bundle contains a product image or the wash-care label, and lists any required view that is missing. It never calls a model.",
     guardrails: [
       { title: "Signature before trust", detail: "Only PNG, JPEG and WebP magic bytes are accepted. The extension is ignored." },
       { title: "Size and decode limits", detail: "Oversized uploads are rejected. Pillow refuses images above 40 million pixels so a decompression bomb cannot proceed." },
       { title: "Quarantine, then a clean derivative", detail: "Bytes land in a quarantine folder. A fresh save drops EXIF and GPS. The SHA-256 of the original bytes detects duplicates." },
-      { title: "No product image, no job", detail: "A bundle of labels only halts the graph as rejected. Missing required views are accepted with gaps and sent onward for review." },
+      { title: "A label is enough to continue", detail: "The tenant uploads the wash-care label. A bundle that contains that label is accepted. Missing front or back views are gaps, and those visual fields stay for review." },
     ],
     wires: {
       from: "Upload API",
       to: "Image quality",
-      halt: "No product image → END, status rejected",
+      halt: "No product image and no label → END, status rejected",
     },
     steps: [
       {
@@ -73,7 +73,7 @@ export const AGENT_DETAIL: Record<string, AgentDetail> = {
         title: "Route or halt",
         summary: "The graph either continues or stops before any model is called.",
         input: "Intake result",
-        process: "If every asset is a label, set halt to rejected. If views are missing, mark the node attention and continue so later fields can be held for a person.",
+        process: "A label photograph continues the graph so the evidence agent can read it. If there is neither a product view nor a label, set halt to rejected. Missing views are marked and the job continues.",
         output: "Next node: image quality",
         guardrail: "Failed intake never reaches the vision model.",
         log: "[intake] Finished in 69 ms · status accepted",
@@ -365,12 +365,12 @@ export const AGENT_DETAIL: Record<string, AgentDetail> = {
   validation: {
     role: "Reject copy the facts do not support, and repair it at most twice.",
     description:
-      "Validation is deterministic. It checks title length, bullet count, prohibited claims, material words without evidence, and the controlled vocabulary. Required fields that are still open are reported but do not fail the draft by themselves, because the reviewer still has to fill them. After this node the graph always pauses for a person.",
+      "Validation is deterministic code, not a model. It takes the Catalogue Writer draft and scores it against confirmed Image text (Visual agent) and Label text (Evidence agent), plus the banned-claim list and channel limits. Title length, bullet count, prohibited claims, material words without label evidence, and controlled vocabulary are hard checks. Missing required fields are soft and wait for the reviewer. After this node the graph always pauses for a person.",
     guardrails: [
       { title: "Two repairs, then stop", detail: "MAX_REPAIRS is 2. Remaining errors go to the reviewer with the draft." },
       { title: "Claims are whole words", detail: "Prohibited claims and material words are matched on word boundaries, so a banned word cannot hide inside another token." },
-      { title: "Material must be evidenced", detail: "A material word in the copy must also appear in a confirmed material fact." },
-      { title: "Repair cannot invent facts", detail: "Scrubbing deletes offending words and tops up bullets from the template writer, which only knows confirmed facts." },
+      { title: "Material must be evidenced", detail: "A material word in the copy must also appear in confirmed Label text (or supplier material facts). Cotton passes when the label says 100% Cotton; silk fails when neither Image text nor Label text confirmed it." },
+      { title: "Repair cannot invent facts", detail: "Scrubbing deletes offending words and tops up bullets from the template writer, which only knows confirmed Image text and Label text." },
     ],
     wires: {
       from: "Catalogue writer",
@@ -378,36 +378,37 @@ export const AGENT_DETAIL: Record<string, AgentDetail> = {
     },
     steps: [
       {
+        title: "Receive the writer draft",
+        summary: "Previous output becomes this node’s input, next to both fact lists.",
+        input: "Writer draft + Image text + Label text + banned claims + channel limits",
+        process: "Join title, bullets, description and tags into one text blob. Keep Image text and Label text as the only evidence dictionary. No photograph is opened.",
+        output: "Draft ready to score",
+        log: "[validation] Scoring draft against 10 confirmed fact(s) · image + label",
+        visual: "rules",
+      },
+      {
         title: "Score the draft",
-        summary: "Six checks run on the joined title, bullets, description and tags.",
+        summary: "Six checks run on the joined listing against Image text and Label text.",
         input: "Draft, facts, claim list, channel limits",
-        process: "Title length against the channel maximum. Bullet count must match exactly. Scan for prohibited claims and for material words missing from the facts. Reject values outside the vocabulary. List required fields still empty as a soft check.",
+        process: "Title length against the channel maximum. Bullet count must match exactly. Scan for prohibited claims. Material words must appear in Label text. Reject values outside the vocabulary. List required fields still empty as a soft check.",
         output: "checks, hard errors, hit list",
-        log: "[validation] Prohibited claims found: premium, sustainable",
+        log: "[validation] Prohibited claims found: premium, sustainable · unsupported material: silk",
         visual: "rules",
       },
       {
         title: "Repair attempt 1",
-        summary: "Offending phrases are removed and the structure is rebuilt from facts.",
+        summary: "Offending phrases are removed and bullets are refilled from Image text and Label text.",
         input: "Failing draft",
-        process: "Strip each hit from the title, drop bullets and sentences that still contain a hit, trim the title to the maximum, then fill bullets from the template up to the channel count.",
+        process: "Strip each hit from the title, drop bullets and sentences that still contain a hit, trim the title to the maximum, then fill bullets from the template up to the channel count using confirmed facts only.",
         output: "Revised draft · attempt 1 of 2",
         guardrail: "The repair log records what was fixed. It does not call the model again.",
-        log: "[validation] Attempt 1/2: prohibited claims → schema repair",
-      },
-      {
-        title: "Repair attempt 2, if needed",
-        summary: "The same validator runs again. A second failure gets one more mechanical repair.",
-        input: "Draft after attempt 1",
-        process: "Re-validate. If hard errors remain and fewer than two repairs have run, repair once more and validate again.",
-        output: "Draft after at most two repairs",
-        log: "[validation] Attempt 2/2: unsupported material claim: silk",
+        log: "[validation] Attempt 1/2: prohibited claims + silk → schema repair",
       },
       {
         title: "Hand off to the pause",
-        summary: "Pass, or pass with repairs, or fail open. Then the workflow waits.",
+        summary: "Pass after repair, then the workflow waits for a person.",
         input: "Final validation report",
-        process: "If hard errors remain, the node is marked stopped and the draft still goes to review. Otherwise it is done, or attention when repairs were required. The node then logs that the workflow is paused.",
+        process: "If hard errors remain after two repairs, the node is marked stopped and the draft still goes to review. Soft gaps such as missing primary colour stay open for the reviewer. Export stays closed.",
         output: "Persisted state · status awaiting review",
         guardrail: "Validation cannot approve or export.",
         log: "[review] Workflow paused for human review (state persisted)",
@@ -417,11 +418,11 @@ export const AGENT_DETAIL: Record<string, AgentDetail> = {
     algorithm: {
       kind: "rules",
       title: "Regular expressions and counters. No learning.",
-      lead: "A claim either matches a banned word or it does not. A neural classifier would turn that into a probability and make the audit harder to explain, so this node stays symbolic.",
+      lead: "A claim either matches a banned word or it does not. Material either sits in Label text or it does not. A neural classifier would turn that into a probability and make the audit harder to explain, so this node stays symbolic.",
       points: [
-        { h: "What is checked", p: "Length, exact bullet count, word-boundary claims, material words against confirmed material facts, and membership in the field vocabulary." },
+        { h: "What is the base", p: "The writer draft is judged against confirmed Image text and Label text, the tenant banned-claim list, and marketplace channel limits." },
         { h: "Bounded repair", p: "The loop stops at two iterations even if errors remain. That cap is the guardrail against an agent rewriting forever." },
-        { h: "Why not a CNN or an LLM judge", p: "The writer may already be a language model. Letting a second model grade the first would not create evidence. The facts dictionary is the evidence." },
+        { h: "Why not a CNN or an LLM judge", p: "The writer may already be a language model. Letting a second model grade the first would not create evidence. Image text and Label text are the evidence." },
       ],
     },
   },
@@ -491,10 +492,10 @@ export const AGENT_DETAIL: Record<string, AgentDetail> = {
   finalize: {
     role: "Regenerate the listing from the approved facts, validate it again, and export once.",
     description:
-      "Finalize runs only after approval. It calls the writer again on the post-review fact set, runs the same two-attempt validator, and stores the final copy on the product. Export is a separate request. It requires the current approval id and an idempotency key, so a retry returns the original receipt instead of publishing twice.",
+      "Finalize runs only after approval. It rebuilds facts from confirmed Image text, Label text, and reviewer decisions, calls the writer again (text only, no photograph), runs the same two-attempt validator, and stores the final copy on the product. Export is a separate request. It requires the current approval id and an idempotency key, so a retry returns the original receipt instead of publishing twice.",
     guardrails: [
-      { title: "Approved facts only", detail: "The second draft is built from the reviewed recon, not from the pre-review draft." },
-      { title: "Validate again", detail: "The same claim, material, length and bullet checks run on the final copy." },
+      { title: "Approved facts only", detail: "The second draft is built from Image text + Label text + reviewer values, not from the pre-review draft." },
+      { title: "Validate again", detail: "The same claim, material, length and bullet checks run on the final copy. Material words still need Label text evidence." },
       { title: "Approval id required", detail: "Export refuses a product that is not approved, or a mismatched approval id." },
       { title: "One publication per key", detail: "The export receipt's idempotency key is unique. A repeated request returns the existing receipt." },
     ],
@@ -506,24 +507,24 @@ export const AGENT_DETAIL: Record<string, AgentDetail> = {
     steps: [
       {
         title: "Rebuild facts",
-        summary: "Confirmed values now include the reviewer's decisions.",
+        summary: "Confirmed values now include Image text, Label text, and the reviewer's decisions.",
         input: "final recon",
-        process: "confirmed_facts keeps rows that are confirmed and non-empty. Held fields from before review are included only if the reviewer supplied a value.",
-        output: "Final fact JSON",
-        log: "[finalize] facts rebuilt after approval",
+        process: "confirmed_facts keeps rows that are confirmed and non-empty. Colour and other held fields enter only if the reviewer supplied a value.",
+        output: "Final fact JSON · image + label + reviewer",
+        log: "[finalize] facts rebuilt after approval · image + label + reviewer",
       },
       {
         title: "Write the final copy",
-        summary: "The writer runs again. It still cannot see the images.",
+        summary: "The writer runs again. It still cannot see the photographs.",
         input: "Final facts, channel template, claim list",
         process: "Same writer path as the draft: live model or template, empty title replaced by template_writer. The hallucination switch is not re-applied here.",
         output: "Final title, bullets, description, tags",
-        log: "[writer] Final: writing from 12 confirmed fact(s)",
+        log: "[writer] Final: writing from approved image and label fact(s)",
         visual: "attention",
       },
       {
         title: "Validate the final copy",
-        summary: "The bounded repair loop runs once more.",
+        summary: "The bounded repair loop runs once more against Label text evidence.",
         input: "Final draft",
         process: "validate_with_repair. Up to two mechanical repairs. Hard errors mark the node failed.",
         output: "Stored content plus validation report",

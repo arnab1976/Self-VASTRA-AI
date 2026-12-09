@@ -31,6 +31,18 @@ import TenantIntake from "@/components/TenantIntake";
 import { NODES } from "@/lib/agents";
 import type { CatalogueSchema } from "@/lib/fashionCategories";
 
+const FITS = [
+  "The industry is small-scale Indian ethnic wear: kurtas, kurta sets, and tunics.",
+  "A family workshop, a few hundred styles in a season.",
+  "Sales through Meesho, Amazon, or a WhatsApp catalogue, plus maybe one small Shopify page.",
+  "Photos in a folder. The supplier record is a short sheet: colour, cloth, care, size, and country of origin.",
+];
+const OTHER_DESK = [
+  "A large apparel house already runs its own catalogue desk.",
+  "A content team, a brand studio, or an agency already writes every listing.",
+  "Tens of thousands of styles already live in a product-information system.",
+  "Cloth, silk, or organic would have to be guessed from the photograph. Those fields stay empty unless the label or the sheet prints them.",
+];
 const PURPOSE = [
   { t: "One engine, many categories", d: "Apparel, footwear and accessories each get their own schema. A handbag needs closure and strap; a sneaker needs fastening and sole." },
   { t: "Three separate outputs", d: "Image specification, product specification and customer-facing copy are produced and stored separately." },
@@ -39,11 +51,9 @@ const PURPOSE = [
   { t: "No claim without evidence", d: "Fabric, certifications, “sustainable” or “premium” are blocked unless a label or supplier record proves them." },
 ];
 const BENEFITS = [
-  ["Marketplace seller", "Uploads photos and the label, fixes flagged gaps, approves.", "Faster listing preparation"],
-  ["Brand catalogue team", "Runs a seasonal collection against one taxonomy.", "Consistent filters and copy"],
-  ["Studio QC reviewer", "Checks crops, background and required views against policy.", "Fewer avoidable re-shoots"],
-  ["Retail merchandiser", "Reviews tags and descriptions across categories.", "More searchable products"],
-  ["PIM administrator", "Maps approved attributes into destination schemas.", "Less integration rework"],
+  ["Family workshop", "Uploads the folder of photos and the wash-care label, then approves the held listing.", "Copy names only what the photo or the label supports"],
+  ["Marketplace seller", "Sends that record toward Meesho, Amazon, WhatsApp, or a small Shopify page.", "Fewer holds for a missing attribute or an unsupported claim"],
+  ["The person who publishes", "Reads the held listing before anything goes out.", "A person still decides what is published"],
 ];
 const STACK = [
   { icon: Layers, k: "Frontend", v: "Next.js 14, React 18, Tailwind CSS, Framer Motion" },
@@ -78,6 +88,13 @@ export default function Home() {
     }
   };
 
+  const showFit = () => {
+    setHomeTab("overview");
+    if (typeof window === "undefined") return;
+    window.history.replaceState(null, "", "/#fit");
+    window.requestAnimationFrame(() => document.getElementById("fit")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
   return (
     <main>
       {/* HERO */}
@@ -102,6 +119,7 @@ export default function Home() {
                 Solution Architecture
               </button>
               <a href="#how" onClick={() => switchTab("overview")} className="btn btn-lg">See how it works</a>
+              <button type="button" onClick={showFit} className="btn btn-lg">Is this for you?</button>
             </motion.div>
             <motion.dl className="mt-10 flex flex-wrap gap-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }}>
               {[["7", "guided steps"], ["3 of 8", "nodes call an LLM"], ["≈ $0.0009", "LLM cost per SKU"]].map(([b, s]) => (
@@ -184,11 +202,59 @@ export default function Home() {
             </div>
           </section>
 
+          <section id="fit" className="scroll-mt-28 border-b border-line bg-surface py-16">
+            <div className="wrap">
+              <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
+                <Reveal>
+                  <div className="eyebrow">01 · Who it is for</div>
+                  <h2 className="mt-2 text-3xl font-bold">The person typing the listing</h2>
+                  <p className="mt-4 text-[13px] font-bold uppercase tracking-[0.08em] text-accent">Industry</p>
+                  <p className="mt-1 text-sm text-ink2">Small-scale Indian ethnic wear. A family workshop that makes kurtas, kurta sets, and tunics.</p>
+                </Reveal>
+                <Reveal delay={0.1}>
+                  <p className="max-w-[68ch] text-ink2">
+                    The industry is small-scale Indian ethnic wear. A family workshop makes kurtas and related apparel and lists them on a marketplace. There is no content team, no product-information system, and no digital asset library. Photos come from a phone or a small studio. The wash-care label is its own picture. The owner types every listing by hand. A listing gets held when an attribute is missing, or when the words say silk or organic and the label does not.
+                  </p>
+                  <p className="mt-4 max-w-[68ch] font-display text-[clamp(18px,2vw,22px)] font-medium leading-snug">
+                    The pipeline reads those photos, checks them, writes only what the photo or the label supports, and <span className="phrase">holds the listing for a person</span> before anything is published.
+                  </p>
+                </Reveal>
+              </div>
+              <div className="mt-8 grid gap-4 lg:grid-cols-2">
+                <Reveal>
+                  <div className="h-full rounded-xl border border-line bg-bg p-5">
+                    <h3 className="text-base font-bold">You are in this shape when</h3>
+                    <ul className="mt-3 space-y-2 text-[13.5px] text-ink2">
+                      {FITS.map((line) => (
+                        <li key={line} className="flex gap-2"><CheckCircle2 size={16} className="mt-0.5 shrink-0 text-good" /><span>{line}</span></li>
+                      ))}
+                    </ul>
+                  </div>
+                </Reveal>
+                <Reveal delay={0.08}>
+                  <div className="h-full rounded-xl border border-line bg-bg p-5">
+                    <h3 className="text-base font-bold">A different operation already covers this</h3>
+                    <ul className="mt-3 space-y-2 text-[13.5px] text-ink2">
+                      {OTHER_DESK.map((line) => (
+                        <li key={line} className="flex gap-2"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ink3" /><span>{line}</span></li>
+                      ))}
+                    </ul>
+                  </div>
+                </Reveal>
+              </div>
+              <Reveal className="mt-6">
+                <p className="max-w-[78ch] text-sm text-ink2">
+                  The worked example is a kurta, because that is the industry this catalogue is built for. Colour, pattern, neck, sleeve, and silhouette come from the photo. Cloth, care, country of origin, and size come only from the label or the supplier sheet. Write only what the photo or the label supports.
+                </p>
+              </Reveal>
+            </div>
+          </section>
+
           {/* OBJECTIVE + PURPOSE */}
           <section className="border-b border-line bg-surface py-16">
             <div className="wrap">
               <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
-                <Reveal><div className="eyebrow">01 · Objective</div><h2 className="mt-2 text-3xl font-bold">Why it exists</h2></Reveal>
+                <Reveal><div className="eyebrow">02 · Objective</div><h2 className="mt-2 text-3xl font-bold">Why it exists</h2></Reveal>
                 <Reveal delay={0.1}>
                   <p className="max-w-[48ch] font-display text-[clamp(20px,2.2vw,26px)] font-medium leading-snug">
                     Cut repeated catalogue entry while keeping <span className="phrase">every product claim traceable</span> to an image, a label, a supplier record or a reviewer decision.
@@ -214,7 +280,7 @@ export default function Home() {
           <section id="categories" className="border-b border-line py-16">
             <div className="wrap">
               <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
-                <div><div className="eyebrow">02 · Categories</div><h2 className="mt-2 text-3xl font-bold">Fashion departments only</h2></div>
+                <div><div className="eyebrow">03 · Categories</div><h2 className="mt-2 text-3xl font-bold">Fashion departments only</h2></div>
                 <p className="max-w-[62ch] text-ink2">
                   The marketplace list also contains books, fresh meat, devices and the rest. This box keeps the fashion departments.
                   Pick one, then click an item. Each department shows its top three examples and the claims that stay blocked.
@@ -230,7 +296,7 @@ export default function Home() {
           <section id="intake" className="border-b border-line bg-surface py-16">
             <div className="wrap">
               <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
-                <div><div className="eyebrow">03 · Image intake</div><h2 className="mt-2 text-3xl font-bold">Where the tenant&apos;s photos come from</h2></div>
+                <div><div className="eyebrow">04 · Image intake</div><h2 className="mt-2 text-3xl font-bold">Where the tenant&apos;s photos come from</h2></div>
                 <p className="max-w-[62ch] text-ink2">
                   Choose the external API or library the tenant uses, write the tenant name, and write the destination channel.
                   Then upload the product photo that should enter the catalogue for that tenant.
@@ -246,7 +312,7 @@ export default function Home() {
           <section id="how" className="border-b border-line py-16">
             <div className="wrap">
               <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
-                <div><div className="eyebrow">04 · The journey</div><h2 className="mt-2 text-3xl font-bold">Seven steps, one record</h2></div>
+                <div><div className="eyebrow">05 · The journey</div><h2 className="mt-2 text-3xl font-bold">Seven steps, one record</h2></div>
                 <p className="max-w-[62ch] text-ink2">Watch a kurta travel from upload to an approved, exportable record. Hover to pause, or click any step.</p>
               </Reveal>
               <Reveal><JourneyPreview /></Reveal>
@@ -257,7 +323,7 @@ export default function Home() {
           <section className="border-b border-line bg-surface py-16">
             <div className="wrap">
               <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
-                <div><div className="eyebrow">05 · Agents</div><h2 className="mt-2 text-3xl font-bold">A bounded agent graph</h2></div>
+                <div><div className="eyebrow">06 · Agents</div><h2 className="mt-2 text-3xl font-bold">A bounded agent graph</h2></div>
                 <p className="max-w-[62ch] text-ink2">Eight nodes run in a fixed order with persisted state. Only three call a model; the rest are code, so the LLM never decides what a rule can measure.</p>
               </Reveal>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -281,7 +347,7 @@ export default function Home() {
           {/* BENEFITS */}
           <section className="border-b border-line py-16">
             <div className="wrap">
-              <Reveal className="mb-8"><div className="eyebrow">06 · Benefits</div><h2 className="mt-2 text-3xl font-bold">Who gains what</h2></Reveal>
+              <Reveal className="mb-8"><div className="eyebrow">07 · Benefits</div><h2 className="mt-2 text-3xl font-bold">Who gains what</h2></Reveal>
               <Reveal>
                 <div className="overflow-x-auto rounded-xl border border-line bg-surface">
                   <table className="tbl">
@@ -300,7 +366,7 @@ export default function Home() {
           {/* TECH STACK */}
           <section className="border-b border-line bg-surface py-16">
             <div className="wrap">
-              <Reveal className="mb-8"><div className="eyebrow">07 · Tools &amp; tech stack</div><h2 className="mt-2 text-3xl font-bold">What it is built with</h2></Reveal>
+              <Reveal className="mb-8"><div className="eyebrow">08 · Tools &amp; tech stack</div><h2 className="mt-2 text-3xl font-bold">What it is built with</h2></Reveal>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {STACK.map(({ icon: I, k, v }, i) => (
                   <Reveal key={k} delay={i * 0.05}>

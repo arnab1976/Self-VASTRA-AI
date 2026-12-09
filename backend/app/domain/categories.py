@@ -11,7 +11,7 @@ COLOURS: list[tuple[str, tuple[int, int, int]]] = [
     ("beige", (222, 203, 170)), ("tan", (196, 150, 100)), ("brown", (110, 70, 40)), ("cream", (245, 236, 215)),
 ]
 COLOUR_NAMES = [c[0] for c in COLOURS]
-MATERIAL_FIELDS = ["material_composition", "upper_material", "sole_material", "material", "lining"]
+MATERIAL_FIELDS = ["material_composition", "upper_material", "sole_material", "material", "lining", "fibre", "strap_material"]
 MATERIAL_WORDS = ["cotton", "silk", "linen", "polyester", "leather", "wool", "rayon", "viscose", "denim", "suede",
                   "nylon", "pu", "synthetic", "rubber", "khadi", "chiffon", "georgette"]
 DEFAULT_CLAIMS = ["sustainable", "eco-friendly", "premium", "luxury", "organic", "handmade", "best",
@@ -55,6 +55,22 @@ def _bag_title(f: dict) -> str:
     if f.get("closure"):
         base += f" and {_t(f['closure'])}"
     return base
+
+
+def _jewellery_title(f: dict) -> str:
+    return " ".join(_t(v) for v in [f.get("primary_colour"), f.get("category")] if v) or "Jewellery"
+
+
+def _watch_title(f: dict) -> str:
+    return " ".join(_t(v) for v in [f.get("strap_colour"), f.get("case"), f.get("category")] if v) or "Watch"
+
+
+def _scarf_title(f: dict) -> str:
+    return " ".join(_t(v) for v in [f.get("primary_colour"), f.get("pattern"), f.get("category")] if v) or "Scarf"
+
+
+def _sandal_title(f: dict) -> str:
+    return " ".join(_t(v) for v in [f.get("primary_colour"), f.get("heel"), f.get("category")] if v) or "Sandal"
 
 
 CATEGORIES: dict[str, dict] = {
@@ -113,10 +129,55 @@ CATEGORIES: dict[str, dict] = {
         F("author", "Author", "evidence", True),
         F("publisher", "Publisher", "evidence", False),
         F("language", "Language", "evidence", False)]},
+    "jewellery": {"label": "Jewellery", "family": "Jewellery", "views": ["front", "label"], "fields": [
+        F("category", "Category", "visual", True, ["beaded bracelet", "link necklace", "hoop earrings"]),
+        F("primary_colour", "Primary colour", "visual", True, COLOUR_NAMES),
+        F("beads", "Beads", "visual", False, ["round beads", "faceted beads", "mixed beads"]),
+        F("cord", "Cord", "visual", False, ["cord", "chain"]),
+        F("strands", "Strands", "visual", False, ["single strand", "multi strand"]),
+        F("chain", "Chain", "visual", False, ["link chain", "trace chain", "curb chain"]),
+        F("clasp", "Clasp", "visual", False, ["lobster clasp", "spring ring"]),
+        F("form", "Form", "visual", False, ["hoops", "huggies"]),
+        F("finish", "Finish", "visual", False, ["polished", "matte"]),
+        F("sold_as", "Sold as", "visual", False, ["pair", "single"]),
+        F("length", "Length", "visual", False, ["choker", "princess", "matinee"]),
+        F("metal_purity", "Metal purity", "evidence", False),
+        F("hallmark", "Hallmark", "evidence", False),
+        F("stone_name", "Stone name", "evidence", False),
+        F("country_of_origin", "Country of origin", "evidence", False)]},
+    "watch": {"label": "Watch", "family": "Watches", "views": ["front", "label"], "fields": [
+        F("category", "Category", "visual", True, ["strap watch", "field watch", "dress watch"]),
+        F("case", "Case", "visual", True, ["round case", "square case", "slim case"]),
+        F("dial", "Dial", "visual", True, ["analogue dial", "plain dial", "dress dial"]),
+        F("strap_colour", "Strap colour", "visual", True, ["dark", "brown", "black", "metal"]),
+        F("hands", "Hands", "visual", False, ["simple hands", "visible"]),
+        F("lugs", "Lugs", "visual", False, ["fixed lugs"]),
+        F("second_hand", "Second hand", "visual", False, ["visible", "not visible"]),
+        F("strap_material", "Strap material", "evidence", True),
+        F("movement", "Movement", "evidence", False),
+        F("water_resistance", "Water resistance", "evidence", False),
+        F("country_of_origin", "Country of origin", "evidence", False)]},
+    "scarf": {"label": "Scarf", "family": "Apparel", "views": ["front", "label"], "fields": [
+        F("category", "Category", "visual", True, ["printed scarf"]),
+        F("pattern", "Pattern", "visual", True, ["floral print", "geometric print", "paisley", "solid"]),
+        F("shape", "Shape", "visual", True, ["rectangle", "square"]),
+        F("primary_colour", "Primary colour", "visual", True, COLOUR_NAMES),
+        F("fibre", "Fibre", "evidence", True),
+        F("care_instructions", "Care instructions", "evidence", False),
+        F("country_of_origin", "Country of origin", "evidence", False)]},
+    "sandal": {"label": "Sandal", "family": "Footwear", "views": ["side", "label"], "fields": [
+        F("category", "Category", "visual", True, ["block-heel sandal"]),
+        F("heel", "Heel", "visual", True, ["block heel", "kitten heel", "flat"]),
+        F("fastening", "Fastening", "visual", True, ["ankle strap", "toe loop", "slide"]),
+        F("toe", "Toe", "visual", True, ["open toe", "closed toe"]),
+        F("primary_colour", "Primary colour", "visual", True, COLOUR_NAMES),
+        F("upper_material", "Upper material", "evidence", True),
+        F("country_of_origin", "Country of origin", "evidence", False)]},
 }
 
 TITLE_FN: dict[str, Callable[[dict], str]] = {
     "kurta": _kurta_title, "shirt": _shirt_title, "sneakers": _sneaker_title, "handbag": _bag_title, "book": _book_title,
+    "jewellery": _jewellery_title, "watch": _watch_title, "scarf": _scarf_title, "sandal": _sandal_title,
 }
 
 CHANNELS: dict[str, dict] = {

@@ -55,11 +55,14 @@ def intake(state, em: Emitter, gw) -> dict:
     cat = CATEGORIES[state["category"]]
     roles = [a["role"] for a in state["assets"]]
     missing = [v for v in cat["views"] if v not in roles]
+    has_label = "label" in roles
     em.log("intake", f"Validating {len(state['assets'])} asset(s) against required views: {', '.join(cat['views'])}")
-    if not _products(state):
+    if not _products(state) and not has_label:
         em.log("intake", "Routing: failed intake -> reject (no product image)", "error")
         return {"intake": {"status": "rejected", "missing": missing, "reason": "No product image in the bundle"},
                 "halt": "rejected", "_status": "fail"}
+    if not _products(state) and has_label:
+        em.log("intake", "Label photograph only. The visual agent has no product view. The evidence agent reads this label.", "warn")
     if missing:
         em.log("intake", f"Missing required view(s): {', '.join(missing)}. Dependent fields go to review.", "warn")
     em.audit("system", f"Intake accepted ({len(state['assets'])} assets)")

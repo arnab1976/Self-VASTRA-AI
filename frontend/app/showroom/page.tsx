@@ -8,6 +8,11 @@ import { catalogueLabel } from "@/lib/catalogues";
 import { clearSellerId, readSellerId, writeSellerId } from "@/lib/sellerSession";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+const inrFine = (n: number) => {
+  const rounded = Math.round(n * 100) / 100;
+  const paise = Math.abs(rounded - Math.trunc(rounded)) > 0.001;
+  return `₹${rounded.toLocaleString("en-IN", { minimumFractionDigits: paise ? 2 : 0, maximumFractionDigits: 2 })}`;
+};
 
 const EMPTY: SellerInput = {
   business_name: "",
@@ -253,6 +258,11 @@ export default function ShowroomPage() {
           <aside className="card h-fit">
             <p className="eyebrow">Prepaid total</p>
             <p className="mt-1 text-3xl font-bold">{quote ? inr(quote.amount_inr) : "…"}</p>
+            {quote && quote.catalogues.length > 0 && (
+              <p className="mt-2 text-sm text-ink2">
+                Cost efficiency: {inrFine(quote.amount_inr / (quote.executions * quote.catalogues.length))} average for one listing on this mix. The department breakdown is under the rate card.
+              </p>
+            )}
             <ul className="mt-3 grid gap-1 text-sm text-ink2">
               {quote?.lines.map((line) => (
                 <li key={line.parameter} className="flex justify-between gap-3"><span>{line.quantity} × {line.parameter}</span><span>{inr(line.amount_inr)}</span></li>
@@ -271,6 +281,10 @@ export default function ShowroomPage() {
             </div>
           </aside>
         </section>
+      )}
+
+      {seller?.status === "approved" && !booking && quote && quote.catalogues.length > 0 && (
+        <CostEfficiency quote={quote} />
       )}
 
       {seller && booking && (
@@ -292,5 +306,72 @@ export default function ShowroomPage() {
         </section>
       )}
     </main>
+  );
+}
+
+function CostEfficiency({ quote }: { quote: Quote }) {
+  const departments = quote.catalogues.length;
+  const runs = quote.executions * departments;
+  const photosEach = quote.executions > 0 ? quote.photographs / quote.executions : 0;
+  const photosLabel = Number.isInteger(photosEach) ? String(photosEach) : photosEach.toFixed(1);
+  const door = quote.lines.find((line) => line.parameter === "Booked duration")?.amount_inr ?? 0;
+  const doorEach = runs > 0 ? door / runs : 0;
+  const average = runs > 0 ? quote.amount_inr / runs : 0;
+  const rows = quote.catalogues.map((cat) => {
+    const listing = cat.execution_inr + photosEach * cat.photograph_inr;
+    return { id: cat.id, label: cat.label, listing, withDoor: listing + doorEach };
+  });
+  const fashion = rows.find((row) => row.id === "fashion");
+  const included = quote.included_in_each_execution;
+
+  return (
+    <section className="card mt-4" aria-label="Cost efficiency">
+      <p className="eyebrow">Cost efficiency</p>
+      <h2 className="mt-1 text-xl font-bold">What this prepaid buys a small ethnic-wear workshop</h2>
+      <p className="mt-2 max-w-[78ch] text-sm text-ink2">
+        The industry is small-scale Indian ethnic wear. These figures are this invoice. They move when a department, the days, the executions, or the photographs change. The duration is charged once. Each ticked department repeats the executions and the photographs.
+      </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-lg bg-bg px-3 py-3">
+          <b className="block text-2xl">{inrFine(average)}</b>
+          <span className="text-xs text-ink3">average for one listing on this mix, photographs and a share of the {quote.days}-day door included</span>
+        </div>
+        <div className="rounded-lg bg-bg px-3 py-3">
+          <b className="block text-2xl">{runs.toLocaleString("en-IN")}</b>
+          <span className="text-xs text-ink3">listings this prepaid can run: {quote.executions.toLocaleString("en-IN")} executions in each of {departments} department{departments === 1 ? "" : "s"}</span>
+        </div>
+        <div className="rounded-lg bg-bg px-3 py-3">
+          <b className="block text-2xl">{fashion ? inrFine(fashion.withDoor) : "—"}</b>
+          <span className="text-xs text-ink3">{fashion ? `one Fashion listing, the ethnic-wear line, with ${photosLabel} photograph${photosEach === 1 ? "" : "s"} and its share of the door` : "Fashion is off this invoice, so the ethnic-wear rate is not in the total"}</span>
+        </div>
+      </div>
+      <div className="mt-4 overflow-x-auto rounded-xl border border-line">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Department on this invoice</th>
+              <th>One listing</th>
+              <th>With a share of the door</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td className={`font-bold ${row.id === "fashion" ? "text-accent" : ""}`}>{row.label}</td>
+                <td>{inrFine(row.listing)}</td>
+                <td className="font-semibold">{inrFine(row.withDoor)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-[11px] text-ink3">One listing here is the department’s execution price plus {photosLabel} photograph{photosEach === 1 ? "" : "s"} at that department’s photograph price. The door is {inr(door)} for {quote.days} days, shared across the {runs.toLocaleString("en-IN")} listings.</p>
+      <p className="mt-3 max-w-[78ch] text-sm text-ink2">
+        A fashion order in India is commonly returned at about 25–40% of orders. More than 40% of those returns are the size. A marketplace also holds a listing when the words say silk or organic and the label does not. Each execution already includes {included.vision_reads} vision reads and {included.listing_writes} listing writes. Colour, pattern, neck and sleeve come from the photo. Cloth, care, origin and size come only from the label. The rupee in the table is the cost of preparing that listing.
+      </p>
+      <p className="mt-2 max-w-[78ch] text-sm text-ink2">
+        Untick a department and its lines leave the total. A kurta workshop keeps Fashion. Clothing &amp; Accessories stays when that shelf is a separate catalogue. Jewellery, watches and luggage wait until the house sells them.
+      </p>
+    </section>
   );
 }

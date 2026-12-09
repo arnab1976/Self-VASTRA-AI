@@ -1,6 +1,6 @@
 /** Fashion departments drawn from a marketplace "all categories" list. Groceries, books, devices and the rest are left out. */
 
-export type CatalogueSchema = "kurta" | "shirt" | "sneakers" | "handbag" | "book";
+export type CatalogueSchema = "kurta" | "shirt" | "sneakers" | "handbag" | "book" | "jewellery" | "watch" | "scarf" | "sandal";
 
 export type ItemField = { label: string; source: "visual" | "evidence"; required: boolean; values?: string[] };
 
@@ -17,6 +17,10 @@ export type FashionItem = {
   schema?: CatalogueSchema;
   /** Used when the item has no kurta, shirt, sneaker, or handbag schema. */
   fields?: ItemField[];
+  /** Sample evidence photo matched to this product (not always a wash-care label). */
+  evidenceImage?: string;
+  /** Short name shown in the upload UI, e.g. wash-care label, hallmark tag. */
+  evidenceLabel?: string;
 };
 
 export type FashionCategory = {
@@ -25,6 +29,30 @@ export type FashionCategory = {
   note: string;
   items: FashionItem[];
 };
+
+const SCHEMA_EVIDENCE: Record<CatalogueSchema, { image: string; label: string; file: string }> = {
+  kurta: { image: "/samples/kurta-label.png", label: "wash-care label", file: "kurta-label.png" },
+  shirt: { image: "/samples/shirt_label.jpg", label: "wash-care label", file: "shirt_label.jpg" },
+  sneakers: { image: "/samples/sneakers_label.jpg", label: "size / material label", file: "sneakers_label.jpg" },
+  handbag: { image: "/samples/handbag_label.jpg", label: "care / material tag", file: "handbag_label.jpg" },
+  book: { image: "/samples/book-imprint.png", label: "title page / imprint", file: "book-imprint.png" },
+  jewellery: { image: "/samples/jewellery-tag.png", label: "jewellery tag", file: "jewellery-tag.png" },
+  watch: { image: "/samples/watch-tag.png", label: "watch spec tag", file: "watch-tag.png" },
+  scarf: { image: "/samples/accessory-care.png", label: "fibre care tag", file: "accessory-care.png" },
+  sandal: { image: "/samples/sandal-tag.png", label: "upper material tag", file: "sandal-tag.png" },
+};
+
+/** Evidence snapshot that belongs with the chosen product image. */
+export function evidenceForItem(item: FashionItem | null | undefined) {
+  if (item?.evidenceImage) {
+    const raw = item.evidenceImage.split("/").pop() || "evidence-label.png";
+    // Uploads are rasterized to PNG when the sample is SVG.
+    const file = raw.replace(/\.svg$/i, ".png");
+    return { image: item.evidenceImage, label: item.evidenceLabel || "evidence tag", file };
+  }
+  if (item?.schema && SCHEMA_EVIDENCE[item.schema]) return SCHEMA_EVIDENCE[item.schema];
+  return SCHEMA_EVIDENCE.kurta;
+}
 
 export const FASHION_CATEGORIES: FashionCategory[] = [
   {
@@ -38,7 +66,8 @@ export const FASHION_CATEGORIES: FashionCategory[] = [
         example: "A blue floral-print kurta with a round neck and three-quarter sleeves, shot on a plain ground.",
         image: "/samples/kurta_front.jpg",
         attributes: ["Blue", "Floral print", "Round neck", "Three-quarter sleeves"],
-        prohibited: ["organic", "handmade", "sustainable"],
+        // Keep in sync with writer demo injection: premium, sustainable, eco-friendly, handmade (+ silk material).
+        prohibited: ["organic", "handmade", "sustainable", "premium", "eco-friendly"],
         blockedMaterials: ["silk"],
         schema: "kurta",
       },
@@ -104,6 +133,7 @@ export const FASHION_CATEGORIES: FashionCategory[] = [
         ],
         prohibited: ["luxury", "organic", "handmade"],
         blockedMaterials: ["silk"],
+        schema: "scarf",
       },
     ],
   },
@@ -147,6 +177,7 @@ export const FASHION_CATEGORIES: FashionCategory[] = [
         ],
         prohibited: ["handmade", "luxury", "guaranteed"],
         blockedMaterials: ["leather"],
+        schema: "sandal",
       },
     ],
   },
@@ -172,6 +203,7 @@ export const FASHION_CATEGORIES: FashionCategory[] = [
         ],
         prohibited: ["certified", "luxury", "100% authentic"],
         blockedMaterials: [],
+        schema: "jewellery",
       },
       {
         id: "jw-hoops",
@@ -189,12 +221,13 @@ export const FASHION_CATEGORIES: FashionCategory[] = [
         ],
         prohibited: ["handmade", "certified", "premium"],
         blockedMaterials: [],
+        schema: "jewellery",
       },
       {
         id: "jw-bracelet",
         name: "Beaded bracelet",
         example: "A beaded bracelet on a cord. Bead colour is visible. Stone names and 'organic' need a supplier record.",
-        image: "/samples/bracelet.svg",
+        image: "/samples/bracelet.png",
         attributes: ["Beads", "Cord", "Single strand"],
         fields: [
           { label: "Category", source: "visual", required: true, values: ["beaded bracelet"] },
@@ -205,6 +238,7 @@ export const FASHION_CATEGORIES: FashionCategory[] = [
         ],
         prohibited: ["organic", "handmade", "luxury"],
         blockedMaterials: [],
+        schema: "jewellery",
       },
     ],
   },
@@ -229,6 +263,7 @@ export const FASHION_CATEGORIES: FashionCategory[] = [
         ],
         prohibited: ["luxury", "certified", "guaranteed"],
         blockedMaterials: ["leather"],
+        schema: "watch",
       },
       {
         id: "wa-field",
@@ -245,6 +280,7 @@ export const FASHION_CATEGORIES: FashionCategory[] = [
         ],
         prohibited: ["premium", "best", "guaranteed"],
         blockedMaterials: [],
+        schema: "watch",
       },
       {
         id: "wa-dress",
@@ -261,6 +297,7 @@ export const FASHION_CATEGORIES: FashionCategory[] = [
         ],
         prohibited: ["luxury", "handmade", "certified"],
         blockedMaterials: [],
+        schema: "watch",
       },
     ],
   },
@@ -305,6 +342,7 @@ export const FASHION_CATEGORIES: FashionCategory[] = [
         ],
         prohibited: ["premium", "guaranteed", "best"],
         blockedMaterials: ["nylon"],
+        schema: "handbag",
       },
     ],
   },

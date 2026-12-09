@@ -141,4 +141,14 @@ export const SAMPLE_BUNDLES: Record<string, [string, string][]> = {
   sneakers: [["sneaker_side.jpg", "side"], ["sneaker_top.jpg", "top"], ["sneakers_label.jpg", "label"]],
   handbag: [["tote_front.jpg", "front"], ["tote_side.jpg", "side"], ["handbag_label.jpg", "label"]],
 };
-export const SAMPLE_TENANTS: Record<string, string> = { kurta: "Indigo Loom Apparel", shirt: "Coastline & Co.", sneakers: "Stride Works Footwear", handbag: "Meridian Bags", book: "Paper Lantern Press" };
+export const SAMPLE_TENANTS: Record<string, string> = {
+  kurta: "Indigo Loom Apparel",
+  shirt: "Coastline & Co.",
+  sneakers: "Stride Works Footwear",
+  handbag: "Meridian Bags",
+  book: "Paper Lantern Press",
+  jewellery: "Bead & Hallmark Co.",
+  watch: "Dial & Lug Works",
+  scarf: "Loom & Fringe",
+  sandal: "Step & Strap",
+};

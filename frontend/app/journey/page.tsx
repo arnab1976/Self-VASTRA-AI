@@ -10,7 +10,7 @@ import { api, SAMPLE_BUNDLES, SAMPLE_TENANTS, type Asset, type Config, type Job,
 import { departmentsFor } from "@/lib/catalogues";
 import { readSellerId } from "@/lib/sellerSession";
 import { NODES, STEPS } from "@/lib/agents";
-import { FASHION_CATEGORIES, type FashionItem } from "@/lib/fashionCategories";
+import { evidenceForItem, FASHION_CATEGORIES, type FashionItem } from "@/lib/fashionCategories";
 import { IMAGE_SOURCES } from "@/lib/integrations";
 import { LLM_TASKS, NO_LLM_TASKS, modelName, providerRoute } from "@/lib/llmCall";
 import ChannelPicker from "@/components/ChannelPicker";
@@ -105,6 +105,7 @@ export default function JourneyPage() {
   const [pickedId, setPickedId] = useState<string | null>(openingItem.id);
   const [intakeFile, setIntakeFile] = useState<File | null>(null);
   const [intakePreview, setIntakePreview] = useState<string | null>(null);
+  const [labelFile, setLabelFile] = useState<File | null>(null);
   const [imageChoice, setImageChoice] = useState<"example" | "source" | "upload">("example");
   const [sourceId, setSourceId] = useState(IMAGE_SOURCES[0].id);
   const [imagesReady, setImagesReady] = useState(false);
@@ -197,6 +198,7 @@ export default function JourneyPage() {
   // ------- actions -------
   const dept = FASHION_CATEGORIES.find((c) => c.id === deptId) ?? FASHION_CATEGORIES[0];
   const picked = dept.items.find((item) => item.id === pickedId) ?? null;
+  const evidence = evidenceForItem(picked);
   const schemaCat = picked?.schema && cfg ? cfg.categories[picked.schema] : undefined;
   const attributeRows = schemaCat
     ? schemaCat.fields.map((f) => ({ label: f.label, source: f.source, required: f.required, values: f.values }))
@@ -232,13 +234,16 @@ export default function JourneyPage() {
   const pickFashionItem = (item: FashionItem, choice: "example" | "source" | "upload" = "example") => {
     setImageChoice(choice);
     setPickedId(item.id);
+    setLabelFile(null);
+    setImagesReady(false);
+    setAssets([]);
     setForm((f) => {
-      const category = item.schema ?? f.category;
+      const category = item.schema || f.category;
       const stillSample = Object.values(SAMPLE_TENANTS).includes(f.name);
       return {
         ...f,
         category,
-        name: booking && seller ? seller.business_name : (item.schema && stillSample ? SAMPLE_TENANTS[item.schema] : f.name),
+        name: booking && seller ? seller.business_name : (item.schema && stillSample ? (SAMPLE_TENANTS[item.schema] || f.name) : f.name),
         claims: [...item.prohibited, ...item.blockedMaterials],
       };
     });
@@ -251,20 +256,31 @@ export default function JourneyPage() {
   });
   const loadImages = () => run("sample", async () => {
     if (!tenant) throw new Error("Save the configuration first.");
-    let file: File | null = null;
-    if (imageChoice === "upload" && intakeFile) file = await asUploadable(intakeFile, intakeFile.name);
+    if (!booking) throw new Error("Approve the seller, agree the rate card, and pay the prepaid booking before uploading a photograph.");
+    if (booking.photographs_remaining < 2) throw new Error(`The product photograph and the ${evidence.label} are stored together, so two photographs are required.`);
+    const matched = evidenceForItem(picked);
+    let garment: File | null = null;
+    if (imageChoice === "upload" && intakeFile) garment = await asUploadable(intakeFile, intakeFile.name);
     else if (imageChoice === "source") {
       const blob = await (await fetch(activeSource.sample)).blob();
-      file = await asUploadable(blob, `${activeSource.name}.jpg`);
+      garment = await asUploadable(blob, `${activeSource.name}.jpg`);
     } else if (picked?.image) {
       const blob = await (await fetch(picked.image)).blob();
-      file = await asUploadable(blob, picked.image.split("/").pop() || "example.png");
+      garment = await asUploadable(blob, picked.image.split("/").pop() || "example.png");
     }
-    if (!file) throw new Error("Choose a fashion example, an image source, or upload a photo first.");
-    if (!booking) throw new Error("Approve the seller, agree the rate card, and pay the prepaid booking before uploading a photograph.");
-    const asset = await api.upload(tenant.id, file, "front", seller?.id);
+    if (!garment) throw new Error("Choose the product photograph first.");
+    let label: File;
+    if (labelFile) {
+      const name = /label|tag|imprint|care|hallmark/i.test(labelFile.name) ? labelFile.name : `label-${labelFile.name}`;
+      label = await asUploadable(labelFile, name);
+    } else {
+      const blob = await (await fetch(matched.image)).blob();
+      label = await asUploadable(blob, matched.file);
+    }
+    const productAsset = await api.upload(tenant.id, garment, "front", seller?.id);
+    const labelAsset = await api.upload(tenant.id, label, "label", seller?.id);
     await refreshSeller();
-    setAssets([asset]);
+    setAssets([productAsset, labelAsset]);
     setImagesReady(true);
     if (tenant.category in SAMPLE_BUNDLES && !supplier.trim()) {
       setSupplier(JSON.stringify(await api.sampleSupplier(tenant.category), null, 2));
@@ -531,10 +547,31 @@ export default function JourneyPage() {
 
               {step === 2 && tenant && cat && (<>
                 <Panel eyebrow="Step 2" title="Images" right={<span className="chip">{imagesReady ? assets.length : 0} file(s)</span>}>
-                  <p className="text-sm text-ink2">Load Images brings in the picture from the source chosen above: the fashion example, the image source, or the uploaded file.</p>
-                  <div className="mt-4">
-                    <button className="btn btn-primary" onClick={loadImages} disabled={!!busy || !booking || booking.photographs_remaining < 1}>{busy === "sample" && <Loader2 className="animate-spin" size={16} />} Load Images</button>
-                    {!booking && <p className="mt-2 text-xs text-ink3">Load Images opens after the prepaid booking is active.</p>}
+                  <p className="text-sm text-ink2">
+                    The tenant provides the product photograph and the matching {evidence.label} together
+                    {picked ? ` for ${picked.name}` : ""}. One load stores both. The visual agent reads the product. The evidence agent reads the {evidence.label} from the same bundle.
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-bg px-3 py-2.5">
+                    <div className="flex items-center gap-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={picked?.image || "/samples/kurta_front.jpg"} alt={picked?.name || "Product"} className="h-14 w-11 rounded-md object-cover" />
+                      <span className="text-xs text-ink2"><b className="block text-ink">{picked?.name || "Selected product"}</b>product photo</span>
+                    </div>
+                    <span className="text-ink3" aria-hidden>→</span>
+                    <div className="flex items-center gap-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={evidence.image} alt={evidence.label} className="h-14 w-11 rounded-md border border-line object-cover" />
+                      <span className="text-xs text-ink2"><b className="block text-ink">{evidence.file}</b>{evidence.label}</span>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <button className="btn btn-primary" onClick={loadImages} disabled={!!busy || !booking || booking.photographs_remaining < 2}>{busy === "sample" && <Loader2 className="animate-spin" size={16} />} Load product and {evidence.label}</button>
+                    <label className="btn cursor-pointer">
+                      <UploadCloud size={16} /> {labelFile ? labelFile.name : `Upload the ${evidence.label}`}
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only" onChange={(e) => { setLabelFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+                    </label>
+                    {!booking && <p className="w-full text-xs text-ink3">Loading opens after the prepaid booking is active. The product is the picture chosen in Configure. Until an evidence file is chosen, the load uses the sample {evidence.label} for this item.</p>}
+                    {booking && booking.photographs_remaining < 2 && <p className="w-full text-xs text-ink3">Two photographs are required: the product and the {evidence.label}.</p>}
                   </div>
                   {imagesReady && <div className="mt-3 flex flex-wrap gap-1.5">
                     {cat.views.map((v) => <span key={v} className={`chip ${assets.some((a) => a.role === v) ? "chip-good" : "chip-warn"}`}>{assets.some((a) => a.role === v) ? "✓" : "○"} {v}</span>)}
@@ -569,7 +606,7 @@ export default function JourneyPage() {
                 </Panel>
                 <div className="flex justify-between">
                   <button className="btn" onClick={() => go(1)}><ArrowLeft size={16} /> Back</button>
-                  <button className="btn btn-primary" disabled={!imagesReady || !assets.length || !!busy} onClick={() => { finish(2); go(3); }}>Continue to agents <ArrowRight size={16} /></button>
+                  <button className="btn btn-primary" disabled={!imagesReady || !assets.some((asset) => asset.role !== "label") || !assets.some((asset) => asset.role === "label") || !!busy} onClick={() => { finish(2); go(3); }}>Continue to agents <ArrowRight size={16} /></button>
                 </div>
               </>)}
 
@@ -612,7 +649,7 @@ export default function JourneyPage() {
                     <button className="btn" onClick={() => startJob(true)}>Re-run with override</button>
                   </div>
                 )}
-                {status === "rejected" && <div className="rounded-xl bg-badSoft p-4 text-sm text-bad"><b>Intake rejected.</b> {res?.intake?.reason}. Go back and add a product image.</div>}
+                {status === "rejected" && <div className="rounded-xl bg-badSoft p-4 text-sm text-bad"><b>Intake rejected.</b> {res?.intake?.reason}. The tenant supplies the wash-care label. A bundle that contains that label is accepted, and the Evidence Agent reads it. Run the agents again with the label attached.</div>}
                 {status === "failed" && <div className="rounded-xl bg-badSoft p-4 text-sm text-bad"><b>Job failed.</b> {job?.error}</div>}
                 <div className="flex justify-between">
                   <button className="btn" onClick={() => go(2)}><ArrowLeft size={16} /> Back</button>

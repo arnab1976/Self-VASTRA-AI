@@ -18,28 +18,28 @@ const VISUAL: Stage[] = [
 ];
 
 const EVIDENCE: Stage[] = [
-  { id: "pixels", short: "Pixels", title: "Read the label photograph", body: "Evidence sends the label image only. The grid is an 8×8 sample of that file. Click a square to keep its red, green, and blue." },
-  { id: "normalize", short: "Normalize", title: "Rescale each channel", body: "The same rescale as the visual call. The printed marks are still pixels at this step." },
-  { id: "patch", short: "Patch", title: "Four neighbouring pixels", body: "Small print sits inside a 2×2 sample of the label. The four pixels stay separate until the multiply." },
-  { id: "matrix", short: "Matrix", title: "Multiply the 12 numbers", body: "Mean red, mean green, mean blue, and brightness are the four sums. Division by 4 and by 12 is the whole matrix on this page." },
-  { id: "token", short: "Token", title: "The four sums stay numbers", body: "The label patch is four numbers. Letters on the label are not read by this sum." },
-  { id: "score", short: "Print", title: "Dark pixels are where print can sit", body: "Luma is 0.299 red + 0.587 green + 0.114 blue. Ink is darker than the label ground. The agent does not return paper or ink. It returns the transcribed text." },
-  { id: "letters", short: "Fields", title: "The reply is the printed text", body: "The prompt asks for ocr_text and the evidence fields. A missing field stays null. The garment photograph is not this call. With no label image, the model is not called." },
+  { id: "pixels", short: "Bundle", title: "The bundle has two photographs. Only the label enters this call", body: "The tenant uploaded the garment and the wash-care label together. The visual agent already used the garment. This call sends the label image only." },
+  { id: "normalize", short: "Pixels", title: "Sample the label into 64 squares", body: "The 8×8 grid is the label file. Click a square. Red, green, and blue stay with that square of print or paper." },
+  { id: "patch", short: "Normalize", title: "Rescale the label channels", body: "Each channel is divided by 255, then shifted by a fixed mean and spread. The letters on the tag are still numbers." },
+  { id: "matrix", short: "Patch", title: "A 2×2 of the printed mark", body: "Four neighbouring pixels on the label stay together. Small print sits inside one of these patches." },
+  { id: "token", short: "Token", title: "Four sums, still not words", body: "Mean red, mean green, mean blue, and brightness stay numbers. The word Size or Cotton has not been chosen yet." },
+  { id: "score", short: "Print", title: "Dark luma is where ink can sit", body: "Luma under 140 can be print. The agent does not return paper or ink. It returns the transcribed text from the whole label." },
+  { id: "letters", short: "Reply", title: "The evidence reply is ocr_text plus the printed fields", body: "Material, care, origin, and size come from this label only. Reconcile then compares them with the supplier sheet in code, without a second model call." },
 ];
 
 const TEXT: Stage[] = [
-  { id: "facts", short: "Facts", title: "Confirmed facts, already text", body: "No photograph is attached, so there is no pixel grid. Each confirmed value is a word the writer is allowed to use." },
-  { id: "ids", short: "Ids", title: "Add the character codes", body: "A word id on this page is the sum of its character codes. You can add the same codes and reach the same id." },
+  { id: "facts", short: "Sources", title: "Image text and label text, both confirmed", body: "No photograph is attached. The writer receives confirmed facts only: visual fields from the garment, and evidence fields from the wash-care label." },
+  { id: "ids", short: "Ids", title: "Add the character codes", body: "A word id on this page is the sum of its character codes. Image words and label words use the same step." },
   { id: "vectors", short: "Vectors", title: "Three numbers from that word", body: "Length ÷ 10, vowels ÷ letters, and the id ÷ 1000. Those three numbers are the vector." },
   { id: "multiply", short: "Multiply", title: "Multiply by the title vector", body: "The title vector is 0.4, 0.3, 0.8. Each fact vector is multiplied by it, one pair at a time, then added." },
-  { id: "choose", short: "Choose", title: "The highest score wins", body: "The largest sum is the confirmed word this page would place first. Words that were not confirmed are not in the list." },
-  { id: "letters", short: "Letters", title: "The id is spelled into the title", body: "The character-code sum is the id. The channel template supplies the rest of the JSON. Finalize repeats this call after a person approves." },
+  { id: "choose", short: "Choose", title: "The highest score wins", body: "The largest sum is the confirmed word this page would place first. Words that were not confirmed stay out." },
+  { id: "letters", short: "Listing", title: "The listing is the writer reply", body: "Title, bullets, description and tags are built from both image facts and label facts. Finalize repeats this text call after a person approves." },
 ];
 
 export type ModelAgent = "visual" | "evidence" | "writer" | "finalize";
 
 export default function ModelPath({
-  agent, model, demo, fromAgent, toAgent, imageSrc, imageAlt, calls, tokens, how,   facts, fieldLabel, sampleFacts, printed, ocrText,
+  agent, model, demo, fromAgent, toAgent, imageSrc, imageAlt, calls, tokens, how, facts, fieldLabel, sampleFacts, printed, ocrText, draft,
 }: {
   agent: ModelAgent;
   model: string;
@@ -51,11 +51,12 @@ export default function ModelPath({
   calls: number;
   tokens: number;
   how: string;
-  facts: { label: string; value: string }[];
+  facts: { label: string; value: string; source?: "image" | "label" }[];
   fieldLabel: string;
   sampleFacts?: boolean;
   printed?: { label: string; value: string }[];
   ocrText?: string;
+  draft?: { title?: string; bullets?: string[]; description?: string; tags?: string[] } | null;
 }) {
   const reduced = useReducedMotion();
   const stages = agent === "visual" ? VISUAL : agent === "evidence" ? EVIDENCE : TEXT;
@@ -102,7 +103,18 @@ export default function ModelPath({
     <section className="card" aria-label={`How ${model} acts between ${fromAgent} and ${toAgent}`}>
       <div className="eyebrow">Between {fromAgent} and {toAgent}</div>
       <h3 className="mt-1 text-lg font-bold">How {model} acts on this call</h3>
-      <p className="mt-1 text-sm text-ink2">{toAgent} calls {model}. {how}. {agent === "evidence" && !imageSrc ? "No label is attached, so this call is skipped. The grid is a sample label you can click." : demo ? "The provider is demo, so the gateway does not send the request. The numbers below are measured from this call’s own input." : "The numbers below are measured from this call’s own input."}</p>
+      <p className="mt-1 text-sm text-ink2">
+        {toAgent} calls {model}. {how}.{" "}
+        {agent === "evidence"
+          ? (imageSrc
+            ? "The garment photograph stays out of this request. Play walks the label into the printed reply."
+            : "No label is attached, so this call is skipped. The grid is a sample label you can click.")
+          : agent === "writer" || agent === "finalize"
+            ? "No photograph is sent. Play walks the confirmed image facts and the confirmed label facts into the listing."
+            : demo
+              ? "The provider is demo, so the gateway does not send the request. The numbers below are measured from this call’s own input."
+              : "The numbers below are measured from this call’s own input."}
+      </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="btn" onClick={() => step(-1)} disabled={place === 0}><SkipBack size={16} /> Previous</button>
         <button type="button" className="btn" aria-pressed={playing} onClick={() => {
@@ -141,7 +153,7 @@ export default function ModelPath({
           {agent === "visual" || agent === "evidence" ? (
                 <MeasuredVision stage={stage.id} agent={agent} imageSrc={imageSrc} imageAlt={imageAlt} fieldLabel={fieldLabel} printed={printed} ocrText={ocrText} />
           ) : (
-                <MeasuredWriter stage={stage.id} facts={facts} again={agent === "finalize"} sample={sampleFacts} />
+                <MeasuredWriter stage={stage.id} facts={facts} again={agent === "finalize"} sample={sampleFacts} draft={draft} />
           )}
         </div>
         {(agent !== "evidence" || imageSrc) && <p className="mt-3 text-sm text-ink2">{stage.body}</p>}

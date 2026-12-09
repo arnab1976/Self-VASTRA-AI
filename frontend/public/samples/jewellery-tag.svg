@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000">
+  <rect width="800" height="1000" fill="#f7f3ea"/>
+  <rect x="60" y="80" width="680" height="840" rx="18" fill="#fffef8" stroke="#2a2a2a" stroke-width="4"/>
+  <text x="400" y="170" text-anchor="middle" font-family="Georgia, serif" font-size="42" font-weight="700" fill="#1a1a1a">JEWELLERY TAG</text>
+  <line x1="140" y1="210" x2="660" y2="210" stroke="#c4b59a" stroke-width="2"/>
+  <text x="120" y="300" font-family="ui-monospace, monospace" font-size="34" fill="#1a1a1a">METAL  925 SILVER</text>
+  <text x="120" y="380" font-family="ui-monospace, monospace" font-size="34" fill="#1a1a1a">HALLMARK  STERLING</text>
+  <text x="120" y="460" font-family="ui-monospace, monospace" font-size="34" fill="#1a1a1a">STONE  GLASS BEADS</text>
+  <text x="120" y="540" font-family="ui-monospace, monospace" font-size="34" fill="#1a1a1a">ORIGIN  INDIA</text>
+  <text x="120" y="640" font-family="Georgia, serif" font-size="26" fill="#444">Not a wash-care label.</text>
+  <text x="120" y="690" font-family="Georgia, serif" font-size="26" fill="#444">Purity and stone names come</text>
+  <text x="120" y="740" font-family="Georgia, serif" font-size="26" fill="#444">from this tag or the supplier.</text>
+</svg>

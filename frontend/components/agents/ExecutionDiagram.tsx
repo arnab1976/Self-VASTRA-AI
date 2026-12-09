@@ -102,7 +102,7 @@ function IntakeScene({ step, onStep }: { step: number; onStep: (n: number) => vo
         <p className="text-sm"><b>Status.</b> {step >= 2 ? "accepted" : "still checking"}</p>
         <p className="text-sm"><b>Missing views.</b> {step >= 2 ? "none" : "—"}</p>
         <p className="text-sm"><b>Halt.</b> {step >= 3 ? "Continue" : "Not decided"}</p>
-        {step >= 3 && <p className="text-[12px] text-ink3">A labels-only bundle would stop here as rejected, before any model call.</p>}
+        {step >= 3 && <p className="text-[12px] text-ink3">A wash-care label on its own continues. The evidence agent reads that file. Front and back, when missing, stay gaps.</p>}
       </Column>
     </Stage>
   );
@@ -259,31 +259,47 @@ function EvidenceScene({ step }: { step: number }) {
     { field: "Colour", image: "blue", label: "—", supplier: "Indigo", winner: "conflict", rule: "Image and supplier disagree. Value stays empty." },
     { field: "Composition", image: "not allowed", label: "100% cotton", supplier: "100% cotton", winner: "label", rule: "Material comes from the label, then the supplier. Never from how the cloth looks." },
     { field: "Care", image: "not allowed", label: "machine wash cold", supplier: "—", winner: "label", rule: "Printed care wins. There is no supplier value to clash with." },
+    { field: "Origin", image: "not allowed", label: "India", supplier: "India", winner: "label", rule: "Country of origin is printed on the tag." },
+    { field: "Size", image: "not allowed", label: "M", supplier: "S-XXL", winner: "label", rule: "The label size wins over the supplier size range." },
   ];
-  const [row, setRow] = useState(0);
+  const [row, setRow] = useState(1);
   const current = rows[row];
+  const reply = {
+    ocr_text: "SIZE M · 100% COTTON · MADE IN INDIA · Machine wash cold.",
+    fields: {
+      material_composition: "100% Cotton",
+      care_instructions: "Machine wash cold. Do not bleach. Dry in shade.",
+      country_of_origin: "India",
+      size: "M",
+    },
+  };
   return (
     <Stage>
-      <Column kicker="Input" title="Three sources">
-        <div className="flex items-center gap-2 rounded-lg bg-surface px-2 py-1.5"><Thumb src={PHOTOS[3].src} alt="Label" /><span className="text-[13px]"><b>Label image</b><span className="block text-[11px] text-ink3">only this photo is read</span></span></div>
-        <pre className="whitespace-pre-wrap break-all rounded-lg bg-code px-2 py-1.5 font-mono text-[11px] text-codeInk">{`{"colour":"Indigo","material_composition":"100% Cotton"}`}</pre>
-        <p className="text-[12px] text-ink3">Plus the merged visual map from the previous agent.</p>
+      <Column kicker="Input" title="Label only">
+        <div className="flex items-center gap-2 rounded-lg border border-accent bg-accentSoft px-2 py-1.5"><Thumb src="/samples/kurta-label.png" alt="Label" /><span className="text-[13px]"><b>kurta-label.png</b><span className="block text-[11px] text-ink3">sent to the model</span></span></div>
+        <div className="rounded-lg border border-dashed border-line bg-surface px-2 py-1.5 text-[13px] text-ink3"><b className="text-ink2">Garment photograph</b><span className="block text-[11px]">not sent · already used by the visual agent</span></div>
+        <p className="text-[12px] text-ink3">The supplier sheet arrives after the model reply, for reconcile only.</p>
       </Column>
       <Flow />
       <Column kicker={step === 1 ? "Model call" : "Rules"} title={step === 0 ? "Find the label" : step === 1 ? "Read the print" : step === 2 ? "Supplier adapter" : "reconcile.py"}>
         {step === 1 ? <span className="chip chip-llm w-fit">Vision read · label only</span> : <span className="chip w-fit">Precedence table · no score</span>}
-        <p className="text-[12px] text-ink2">{step === 1 ? "A classical OCR stack is a CNN plus a sequence decoder. The live call is one JSON request to the provider. Demo mode replays the known label transcript. Instructions printed on the label are data, not commands." : "Each field gets one status: confirmed, conflict, review, or unknown. The model does not decide the winner."}</p>
+        <p className="text-[12px] text-ink2">{step === 0 ? "The bundle already holds the garment and the label. This node picks the asset whose role is label." : step === 1 ? "One vision request. Demo mode replays the known label transcript. Instructions printed on the label are data, not commands." : "Each field gets one status: confirmed, conflict, review, or unknown. The model does not decide the winner."}</p>
         <p className="rounded-lg bg-surface px-3 py-2 text-[13px]"><b>{current.field}.</b> image {current.image} · label {current.label} · supplier {current.supplier}. {current.rule}</p>
         <div className="mt-auto flex flex-wrap gap-1">{["Vision read", "reconcile.py", "Tenant adapter"].map((t) => <span key={t} className="chip">{t}</span>)}</div>
       </Column>
       <Flow />
-      <Column kicker="Output" title="Click a field">
-        {step >= 1 && <p className="text-[12px] text-ink2">Label text: 100% cotton · machine wash cold</p>}
-        {rows.map((r, i) => (
-          <button key={r.field} onClick={() => setRow(i)} className={`rounded-lg border px-2 py-1.5 text-left text-[13px] ${i === row ? "border-accent bg-surface" : "border-line"}`}>
-            <b>{r.field}</b> · {r.winner === "conflict" ? "conflict → reviewer" : `confirmed from ${r.winner}`}
+      <Column kicker="Output" title="Evidence reply">
+        {step >= 1 && (
+          <pre className="max-h-36 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-code px-2 py-1.5 font-mono text-[10px] leading-4 text-codeInk">{JSON.stringify(reply, null, 2)}</pre>
+        )}
+        {rows.filter((r) => r.field !== "Colour").map((r, i) => (
+          <button key={r.field} onClick={() => setRow(i + 1)} className={`rounded-lg border px-2 py-1.5 text-left text-[13px] ${row === i + 1 ? "border-accent bg-surface" : "border-line"}`}>
+            <b>{r.field}</b> · confirmed from {r.winner}
           </button>
         ))}
+        <button onClick={() => setRow(0)} className={`rounded-lg border px-2 py-1.5 text-left text-[13px] ${row === 0 ? "border-accent bg-surface" : "border-line"}`}>
+          <b>Colour</b> · conflict → reviewer
+        </button>
       </Column>
     </Stage>
   );
@@ -291,30 +307,39 @@ function EvidenceScene({ step }: { step: number }) {
 
 function WriterScene({ step }: { step: number }) {
   const [inject, setInject] = useState(true);
-  const facts = ["colour: blue", "neckline: round neck", "pattern: floral print", "composition: 100% cotton"];
+  const imageFacts = ["pattern: floral print", "neckline: round neck", "sleeve: three-quarter sleeves"];
+  const labelFacts = ["composition: 100% cotton", "care: machine wash cold", "origin: India", "size: M"];
+  const reply = {
+    title: `${inject ? "Premium Sustainable " : ""}Floral Print Round Neck Kurta with Three-Quarter Sleeves`,
+    bullets: ["Pattern: floral print", "Neckline: round neck", "Sleeve length: three-quarter sleeves", "Material composition: 100% Cotton", "Care instructions: Machine wash cold"],
+    from: "image text + label text",
+  };
   return (
     <Stage>
-      <Column kicker="Input" title="Confirmed facts only">
-        {facts.map((f) => <span key={f} className="chip chip-good w-fit">{f}</span>)}
-        <span className="chip chip-warn w-fit">held back · sleeve length</span>
-        <p className="text-[12px] text-ink3">Conflicts and unknowns never enter the prompt. There is no image on this call.</p>
+      <Column kicker="Input" title="Image text + label text">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-ink3">From the garment</p>
+        {imageFacts.map((f) => <span key={f} className="chip chip-good w-fit">{f}</span>)}
+        <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-accent">From the label</p>
+        {labelFacts.map((f) => <span key={f} className="chip w-fit">{f}</span>)}
+        <span className="chip chip-warn w-fit">held back · primary colour</span>
+        <p className="text-[12px] text-ink3">Both are confirmed text. No photograph is on this call.</p>
       </Column>
       <Flow />
       <Column kicker={step === 1 ? "Model call" : "Code"} title={step === 0 ? "Build the fact JSON" : step === 1 ? "Text transformer" : step === 2 ? "template_writer" : "Demo switch"}>
         {step === 1 ? <span className="chip chip-llm w-fit">Text LLM · facts in, copy out</span> : <span className="chip w-fit">No convolution · no image encoder</span>}
-        <p className="text-[12px] text-ink2">{step === 1 ? "Attention mixes the instruction tokens with the fact tokens, so “blue” can be copied into the title. The same mechanism can add words that were not in the facts. That is why validation is next." : "If the title comes back empty, template_writer assembles the draft from the same facts. It cannot mention a material that is missing."}</p>
+        <p className="text-[12px] text-ink2">{step === 1 ? "Attention mixes the instruction tokens with the fact tokens from both sources. The same mechanism can add words that were not confirmed. That is why validation is next." : "If the title comes back empty, template_writer assembles the draft from the same image and label facts."}</p>
         <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={inject} onChange={(e) => setInject(e.target.checked)} /> Simulate the demo hallucination</label>
         <div className="mt-auto flex flex-wrap gap-1">{["Text model", "Fact JSON", "template_writer"].map((t) => <span key={t} className="chip">{t}</span>)}</div>
       </Column>
       <Flow />
-      <Column kicker="Output" title="Draft">
-        <p className="text-sm font-bold">{inject ? "Premium Sustainable " : ""}Blue floral kurta</p>
+      <Column kicker="Output" title="Listing">
+        {step >= 1 && <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-code px-2 py-1.5 font-mono text-[10px] leading-4 text-codeInk">{JSON.stringify(reply, null, 2)}</pre>}
+        <p className="text-sm font-bold">{reply.title}</p>
         <ul className="list-disc pl-4 text-[13px] text-ink2">
-          <li>Round neck, floral print</li>
-          <li>100% cotton</li>
+          {reply.bullets.slice(0, 3).map((b) => <li key={b}>{b}</li>)}
           {inject && <li className="text-bad">silk lining · eco-friendly · handmade</li>}
         </ul>
-        <p className="text-[12px] text-ink3">{inject ? "Those lines are the demo switch, not the model seeing silk. Validation is expected to strip them." : "Sleeve length is absent because it was held back."}</p>
+        <p className="text-[12px] text-ink3">{inject ? "Those extra lines are the demo switch. Validation is expected to strip them." : "Primary colour stays out because it was held back."}</p>
       </Column>
     </Stage>
   );
@@ -322,26 +347,63 @@ function WriterScene({ step }: { step: number }) {
 
 function ValidationScene({ step }: { step: number }) {
   const [repairs, setRepairs] = useState(0);
+  const imageFacts = ["pattern: floral print", "neckline: round neck", "sleeves: three-quarter"];
+  const labelFacts = ["composition: 100% Cotton", "care: machine wash cold", "origin: India"];
+  const dirtyTitle = "Premium Sustainable Floral Print Round Neck Kurta with Three-Quarter Sleeves";
+  const cleanTitle = "Floral Print Round Neck Kurta with Three-Quarter Sleeves";
+  const phase = step === 0 ? "receive" : step === 1 ? "score" : step === 2 ? "repair" : "hand";
   return (
     <Stage>
-      <Column kicker="Input" title="Draft plus the fact dictionary">
-        <p className="text-sm font-bold">Premium Sustainable blue floral kurta</p>
-        <p className="text-[13px] text-ink2">Bullets mention cotton, silk, eco-friendly, handmade.</p>
-        <p className="text-[12px] text-ink3">Facts still say 100% cotton. Silk was never confirmed. Channel title limit and bullet count come with the draft.</p>
+      <Column kicker="Input" title="Writer draft + Image text + Label text">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-ink3">Image text</p>
+        {imageFacts.map((f) => <span key={f} className="chip chip-good w-fit">{f}</span>)}
+        <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-accent">Label text</p>
+        {labelFacts.map((f) => <span key={f} className="chip w-fit">{f}</span>)}
+        <p className="mt-2 text-sm font-bold text-bad">{dirtyTitle}</p>
+        <p className="text-[12px] text-ink3">Draft also invents silk, eco-friendly, handmade. Cotton is already in Label text.</p>
       </Column>
       <Flow />
-      <Column kicker="Algorithm" title="Word-boundary checks">
+      <Column kicker="Rules" title={phase === "receive" ? "Join the inputs" : phase === "score" ? "Six deterministic checks" : phase === "repair" ? "Scrub and refill" : "Pause the graph"}>
         <span className="chip w-fit">Regex and counters · no LLM judge</span>
-        <p className="text-[12px] text-ink2">A banned word must match a whole token. “premium” inside another word would not count. Material words must also appear in a confirmed material fact. At most 2 repairs, then the reviewer sees whatever remains.</p>
-        <button className="btn" disabled={repairs >= 2} onClick={() => setRepairs((n) => Math.min(2, n + 1))}>Run repair {Math.min(2, repairs + 1)} of 2</button>
-        <p className="font-mono text-[12px] text-ink3">repairs {repairs} / 2</p>
+        <p className="text-[12px] text-ink2">
+          {phase === "receive"
+            ? "Validation never opens the photos. It scores the listing against confirmed Image text, Label text, the banned list, and channel limits."
+            : phase === "score"
+              ? "Title length, bullet count, banned whole words, material words vs Label text, vocabulary, and soft required gaps."
+              : phase === "repair"
+                ? "Delete hits. Drop dirty bullets and sentences. Refill from template_writer using Image text and Label text only."
+                : "Hard errors cleared or left for the reviewer. Export stays closed until a person decides."}
+        </p>
+        {(phase === "score" || phase === "repair") && (
+          <>
+            <button className="btn" disabled={repairs >= 2} onClick={() => setRepairs((n) => Math.min(2, n + 1))}>Run repair {Math.min(2, repairs + 1)} of 2</button>
+            <p className="font-mono text-[12px] text-ink3">repairs {repairs} / 2</p>
+          </>
+        )}
+        <div className="mt-auto flex flex-wrap gap-1">{["claims list", "Label text", "template_writer"].map((t) => <span key={t} className="chip">{t}</span>)}</div>
       </Column>
       <Flow />
-      <Column kicker="Output" title={repairs === 0 ? "Hits" : repairs === 1 ? "After attempt 1" : "After attempt 2"}>
-        {repairs === 0 && <p className="text-[13px] text-bad">Prohibited claims: premium, sustainable, eco-friendly, handmade.</p>}
-        {repairs === 1 && <><p className="text-sm font-bold">Blue floral kurta</p><p className="text-[13px] text-bad">Claims removed. Silk is still unsupported. One repair left.</p></>}
-        {repairs >= 2 && <><p className="text-sm font-bold">Blue floral kurta</p><p className="text-[13px] text-good">Hard errors cleared. Copy names cotton only. The graph still pauses for a person.</p></>}
-        <p className="text-[12px] text-ink3">Repair deletes words and refills bullets from the template. It does not call the writer again, and it cannot approve the listing.</p>
+      <Column kicker="Output" title={repairs === 0 ? "Hits against the facts" : repairs === 1 ? "After attempt 1" : "Ready for review"}>
+        {repairs === 0 && (
+          <>
+            <p className="text-[13px] text-bad">Claims: premium, sustainable, eco-friendly, handmade.</p>
+            <p className="text-[13px] text-bad">Material: silk has no Image or Label evidence.</p>
+            <p className="text-[13px] text-good">cotton kept · Label text says 100% Cotton.</p>
+          </>
+        )}
+        {repairs === 1 && (
+          <>
+            <p className="text-sm font-bold">{cleanTitle}</p>
+            <p className="text-[13px] text-good">Banned claims removed. Silk bullet dropped. Cotton bullet refilled from Label text.</p>
+          </>
+        )}
+        {repairs >= 2 && (
+          <>
+            <p className="text-sm font-bold">{cleanTitle}</p>
+            <p className="text-[13px] text-good">Hard errors cleared. Soft gap: primary colour still for the reviewer.</p>
+          </>
+        )}
+        <p className="text-[12px] text-ink3">Repair cannot invent facts. It only scrubs and refills from the same Image text and Label text.</p>
       </Column>
     </Stage>
   );
@@ -383,23 +445,39 @@ function ReviewScene({ step }: { step: number }) {
 
 function FinalizeScene({ step }: { step: number }) {
   const [sent, setSent] = useState(0);
+  const imageFacts = ["pattern: floral print", "neckline: round neck", "sleeves: three-quarter"];
+  const labelFacts = ["composition: 100% Cotton", "care: machine wash cold"];
+  const phase = step === 0 ? "rebuild" : step === 1 ? "rewrite" : step === 2 ? "validate" : "export";
   return (
     <Stage>
-      <Column kicker="Input" title="Approved facts">
-        <span className="chip chip-good w-fit">sleeve length: three-quarter sleeves</span>
-        <span className="chip chip-good w-fit">colour: blue · composition: 100% cotton</span>
-        <p className="text-[12px] text-ink3">The first draft is discarded. The writer runs again on this set, still without the photos.</p>
+      <Column kicker="Input" title="Approved Image text + Label text + reviewer">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-ink3">Image text</p>
+        {imageFacts.map((f) => <span key={f} className="chip chip-good w-fit">{f}</span>)}
+        <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-accent">Label text</p>
+        {labelFacts.map((f) => <span key={f} className="chip w-fit">{f}</span>)}
+        <span className="chip chip-human w-fit">reviewer · colour: blue</span>
+        <p className="text-[12px] text-ink3">Pre-review draft discarded. Conflict blue vs indigo was settled by the person.</p>
       </Column>
       <Flow />
-      <Column kicker={step === 1 ? "Model call" : "Transaction"} title={step === 0 ? "Rebuild facts" : step === 1 ? "Writer, second pass" : step === 2 ? "Same validator" : "Outbox"}>
-        {step === 1 ? <span className="chip chip-llm w-fit">Text LLM · approved JSON only</span> : <span className="chip w-fit">{step >= 3 ? "Unique idempotency key" : "Rules · no image"}</span>}
-        <p className="text-[12px] text-ink2">{step >= 3 ? "Export checks the approval id, then inserts one receipt. The key is unique, so a retry cannot publish a second listing." : "The hallucination switch is not applied again. Up to two mechanical repairs run on the new copy."}</p>
-        {step >= 3 && <button className="btn btn-primary" onClick={() => setSent((n) => n + 1)}>{sent ? "Send the same key again" : "Send to marketplace"}</button>}
+      <Column kicker={phase === "rewrite" ? "Model call" : "Code"} title={phase === "rebuild" ? "Rebuild facts" : phase === "rewrite" ? "Writer, second pass" : phase === "validate" ? "Same validator" : "Outbox"}>
+        {phase === "rewrite" ? <span className="chip chip-llm w-fit">Text LLM · approved JSON only</span> : <span className="chip w-fit">{phase === "export" ? "Unique idempotency key" : "Rules · no image"}</span>}
+        <p className="text-[12px] text-ink2">
+          {phase === "rebuild"
+            ? "confirmed_facts now includes reviewer colour with Image text and Label text."
+            : phase === "rewrite"
+              ? "Same text writer as the draft node. Hallucination switch stays off."
+              : phase === "validate"
+                ? "Claims and material checks again. Cotton must still sit in Label text."
+                : "Export checks the approval id, then inserts one receipt. A retry returns the same key."}
+        </p>
+        {phase === "export" && <button className="btn btn-primary" onClick={() => setSent((n) => n + 1)}>{sent ? "Send the same key again" : "Send to marketplace"}</button>}
+        <div className="mt-auto flex flex-wrap gap-1">{["approved facts", "template_writer", "outbox"].map((t) => <span key={t} className="chip">{t}</span>)}</div>
       </Column>
       <Flow />
-      <Column kicker="Output" title="Listing">
-        <p className="text-sm font-bold">{step >= 1 ? "Blue floral kurta with three-quarter sleeves" : "—"}</p>
-        <p className="text-[13px]">{step >= 2 ? "Validation passed. Cotton is in the facts. No banned claim." : "Not validated yet."}</p>
+      <Column kicker="Output" title={phase === "export" ? "Receipt" : "Final listing"}>
+        <p className="text-sm font-bold">{step >= 1 ? "Blue Floral Print Round Neck Kurta with Three-Quarter Sleeves" : "—"}</p>
+        <p className="text-[13px]">{step >= 2 ? "Validation passed. Cotton from Label text. No banned claim." : "Not validated yet."}</p>
+        <p className="text-[13px] text-ink2">{step >= 1 ? "Includes reviewer colour + label care." : ""}</p>
         <p className="font-mono text-[12px] text-ink2">{sent === 0 ? "No receipt yet." : sent === 1 ? "receipt key 8f3c… · listing created" : `same receipt returned · ${sent} requests, 1 listing`}</p>
       </Column>
     </Stage>

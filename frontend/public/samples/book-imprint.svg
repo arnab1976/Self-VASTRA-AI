@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000">
+  <rect width="800" height="1000" fill="#e8eef5"/>
+  <rect x="60" y="80" width="680" height="840" rx="12" fill="#ffffff" stroke="#1e3a5f" stroke-width="4"/>
+  <text x="400" y="170" text-anchor="middle" font-family="Georgia, serif" font-size="40" font-weight="700" fill="#1e3a5f">TITLE PAGE / IMPRINT</text>
+  <line x1="140" y1="210" x2="660" y2="210" stroke="#94a3b8" stroke-width="2"/>
+  <text x="120" y="300" font-family="ui-monospace, monospace" font-size="30" fill="#0f172a">AUTHOR  A. N. AUTHOR</text>
+  <text x="120" y="380" font-family="ui-monospace, monospace" font-size="30" fill="#0f172a">PUBLISHER  INDIGO PRESS</text>
+  <text x="120" y="460" font-family="ui-monospace, monospace" font-size="30" fill="#0f172a">ISBN  978-0-123456-78-9</text>
+  <text x="120" y="540" font-family="ui-monospace, monospace" font-size="30" fill="#0f172a">BINDING  HARDCOVER</text>
+  <text x="120" y="640" font-family="Georgia, serif" font-size="26" fill="#475569">Author, publisher and ISBN are</text>
+  <text x="120" y="690" font-family="Georgia, serif" font-size="26" fill="#475569">evidence. Cover colour stays visual.</text>
+  <text x="120" y="740" font-family="Georgia, serif" font-size="26" fill="#475569">Not a wash-care label.</text>
+</svg>

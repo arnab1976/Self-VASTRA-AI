@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 import { NODES, type AgentNode } from "@/lib/agents";
 import { ExecutionDiagram } from "@/components/agents/ExecutionDiagram";
 import ModelPath from "@/components/ModelPath";
+import ValidationPath from "@/components/ValidationPath";
+import FinalizePath from "@/components/FinalizePath";
 import { AGENT_DETAIL, type AgentDetail } from "@/lib/agentDetail";
 import { LLM_TASKS } from "@/lib/llmCall";
 
@@ -81,25 +83,51 @@ export default function AgentStudio({ node, detail }: { node: AgentNode; detail:
         </section>
       </div>
 
-      {task && (
+      {task && node.id !== "finalize" && (
         <div className="mt-4">
           <ModelPath
             model="gemini-2.5-flash-lite"
             demo
             fromAgent={prev?.name || "the previous agent"}
             toAgent={node.name}
-            imageSrc={node.id === "evidence" ? undefined : "/samples/scarf.svg"}
-            imageAlt={node.id === "evidence" ? "No label image" : "Sample product photograph"}
+            imageSrc={node.id === "evidence" ? "/samples/kurta-label.png" : "/samples/scarf.svg"}
+            imageAlt={node.id === "evidence" ? "Wash-care label" : "Sample product photograph"}
             calls={0}
             tokens={0}
             how={task.how}
-            agent={node.id === "evidence" || node.id === "writer" || node.id === "finalize" ? node.id : "visual"}
-            facts={node.id === "writer" || node.id === "finalize" ? [{ label: "Primary colour", value: "navy" }, { label: "Pattern", value: "floral" }] : []}
+            agent={node.id === "evidence" || node.id === "writer" ? node.id : "visual"}
+            facts={node.id === "writer" ? [
+              { label: "Category", value: "kurta", source: "image" as const },
+              { label: "Pattern", value: "floral print", source: "image" as const },
+              { label: "Neckline", value: "round neck", source: "image" as const },
+              { label: "Sleeve length", value: "three-quarter sleeves", source: "image" as const },
+              { label: "Material composition", value: "100% Cotton", source: "label" as const },
+              { label: "Care instructions", value: "Machine wash cold. Do not bleach. Dry in shade.", source: "label" as const },
+              { label: "Country of origin", value: "India", source: "label" as const },
+              { label: "Size", value: "M", source: "label" as const },
+            ] : []}
             fieldLabel="primary colour"
-            sampleFacts={node.id === "writer" || node.id === "finalize"}
-            printed={node.id === "evidence" ? [{ label: "Material composition", value: "" }, { label: "Care instructions", value: "" }] : []}
-            ocrText=""
+            sampleFacts={node.id === "writer"}
+            printed={node.id === "evidence" ? [
+              { label: "Material composition", value: "100% Cotton" },
+              { label: "Care instructions", value: "Machine wash cold. Do not bleach. Dry in shade." },
+              { label: "Country of origin", value: "India" },
+              { label: "Size", value: "M" },
+            ] : []}
+            ocrText={node.id === "evidence" ? "SIZE M\n100% COTTON\nMADE IN INDIA\nMachine wash cold. Do not bleach. Dry in shade." : ""}
           />
+        </div>
+      )}
+
+      {node.id === "validation" && (
+        <div className="mt-4">
+          <ValidationPath fromAgent={prev?.name || "Catalogue writer"} toAgent={next?.name || "Human review"} />
+        </div>
+      )}
+
+      {node.id === "finalize" && (
+        <div className="mt-4">
+          <FinalizePath fromAgent={prev?.name || "Human review"} toAgent="Export outbox" />
         </div>
       )}
 
