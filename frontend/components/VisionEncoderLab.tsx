@@ -21,30 +21,49 @@ const STD = [0.229, 0.224, 0.225];
 type RGB = [number, number, number];
 type Cell = { r: number; c: number };
 
-const STAGES = [
-  { id: "image", short: "Image", title: "The photograph" },
-  { id: "pixels", short: "Pixels", title: "Read the RGB numbers" },
-  { id: "norm", short: "Normalize", title: "Rescale each channel" },
-  { id: "patches", short: "Patch", title: "Group four neighbouring pixels" },
-  { id: "flat", short: "12 numbers", title: "Write the patch as 12 numbers" },
-  { id: "matrix", short: "Matrix", title: "Multiply the 12 numbers by a matrix" },
-  { id: "tokens", short: "Token", title: "Read the four-number token" },
-  { id: "attend", short: "Attention", title: "Let every token look at the others" },
-  { id: "text", short: "Text", title: "The language model writes text tokens" },
-] as const;
+type Where = "Seller" | "VASTRA" | "Gemini";
+
+const STAGES: readonly { id: string; short: string; title: string; where: Where }[] = [
+  { id: "image", short: "Image", title: "The photograph", where: "Seller" },
+  { id: "ingest", short: "Ingest", title: "Receive and check the upload", where: "VASTRA" },
+  { id: "resize", short: "Resize", title: "Shrink to 768 px and save as JPEG", where: "VASTRA" },
+  { id: "b64enc", short: "Base64", title: "Turn the JPEG bytes into text", where: "VASTRA" },
+  { id: "b64dec", short: "Decode text", title: "Turn the text back into bytes", where: "Gemini" },
+  { id: "decode", short: "Decode JPEG", title: "Unpack the JPEG into pixels", where: "Gemini" },
+  { id: "pixels", short: "Pixels", title: "Read the RGB numbers", where: "Gemini" },
+  { id: "norm", short: "Normalize", title: "Rescale each channel", where: "Gemini" },
+  { id: "patches", short: "Patch", title: "Group four neighbouring pixels", where: "Gemini" },
+  { id: "flat", short: "12 numbers", title: "Write the patch as 12 numbers", where: "Gemini" },
+  { id: "matrix", short: "Matrix", title: "Multiply the 12 numbers by a matrix", where: "Gemini" },
+  { id: "tokens", short: "Token", title: "Read the four-number token", where: "Gemini" },
+  { id: "attend", short: "Attention", title: "Let every token look at the others", where: "Gemini" },
+  { id: "text", short: "Text", title: "The language model writes text tokens", where: "Gemini" },
+];
 
 /** Indices match STAGES, so later comparisons stay attached to a step name. */
 const S = {
   image: 0,
-  pixels: 1,
-  norm: 2,
-  patch: 3,
-  flat: 4,
-  matrix: 5,
-  tokens: 6,
-  attend: 7,
-  text: 8,
+  ingest: 1,
+  resize: 2,
+  b64enc: 3,
+  b64dec: 4,
+  decode: 5,
+  pixels: 6,
+  norm: 7,
+  patch: 8,
+  flat: 9,
+  matrix: 10,
+  tokens: 11,
+  attend: 12,
+  text: 13,
 } as const;
+
+const MAX_UPLOAD_MB = 15;
+const MAX_PX = 768;
+const JPEG_QUALITY = 0.85;
+/** Each lab pixel is drawn as an 8×8 block, which lines up with the JPEG's own 8×8 blocks. */
+const BLOCK = 8;
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 const PATCH_PLACES = ["top left", "top right", "bottom left", "bottom right"] as const;
 const TOKEN_LABELS = ["mean red", "mean green", "mean blue", "brightness"] as const;
@@ -275,6 +294,268 @@ function sameCell(a: Cell, b: Cell): boolean {
   return a.r === b.r && a.c === b.c;
 }
 
+type RoundTrip = { base64: string; bytes: Uint8Array; decoded: RGB[][] };
+
+/** A real JPEG of the lab grid, made by the browser, so the Base64 and decode steps show real bytes. */
+function useJpegRoundTrip(): RoundTrip | null {
+  const [trip, setTrip] = useState<RoundTrip | null>(null);
+  useEffect(() => {
+    const size = N * BLOCK;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    GRID.forEach((row, r) => row.forEach((rgb, c) => {
+      ctx.fillStyle = rgbCss(rgb);
+      ctx.fillRect(c * BLOCK, r * BLOCK, BLOCK, BLOCK);
+    }));
+    const url = canvas.toDataURL("image/jpeg", JPEG_QUALITY);
+    const base64 = url.slice(url.indexOf(",") + 1);
+    const binary = atob(base64);
+    const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+    const img = new window.Image();
+    let live = true;
+    img.onload = () => {
+      if (!live) return;
+      const out = document.createElement("canvas");
+      out.width = size;
+      out.height = size;
+      const octx = out.getContext("2d");
+      if (!octx) return;
+      octx.drawImage(img, 0, 0);
+      const data = octx.getImageData(0, 0, size, size).data;
+      const decoded = GRID.map((row, r) => row.map((_, c) => {
+        const at = ((r * BLOCK + BLOCK / 2) * size + c * BLOCK + BLOCK / 2) * 4;
+        return [data[at], data[at + 1], data[at + 2]] as RGB;
+      }));
+      setTrip({ base64, bytes, decoded });
+    };
+    img.src = url;
+    return () => {
+      live = false;
+    };
+  }, []);
+  return trip;
+}
+
+function hex(byte: number): string {
+  return byte.toString(16).toUpperCase().padStart(2, "0");
+}
+
+function bits(byte: number): string {
+  return byte.toString(2).padStart(8, "0");
+}
+
+function kb(n: number): string {
+  return n < 1024 ? `${n} bytes` : `${(n / 1024).toFixed(1)} KB`;
+}
+
+const FORMATS = [
+  { name: "JPEG", head: [0xff, 0xd8, 0xff], ok: true, note: "Starts FF D8 FF. Accepted." },
+  { name: "PNG", head: [0x89, 0x50, 0x4e, 0x47], ok: true, note: "Starts 89 50 4E 47 (‰PNG). Accepted." },
+  { name: "WebP", head: [0x52, 0x49, 0x46, 0x46], ok: true, note: "Starts RIFF, then WEBP at byte 8. Accepted." },
+  { name: "TIFF", head: [0x49, 0x49, 0x2a, 0x00], ok: false, note: "Starts 49 49 2A 00. Rejected: not a PNG, JPEG or WebP file." },
+  { name: "PDF", head: [0x25, 0x50, 0x44, 0x46], ok: false, note: "Starts %PDF. Rejected: a PDF is a document, not an image." },
+] as const;
+
+function IngestStep({ trip }: { trip: RoundTrip | null }) {
+  const [pick, setPick] = useState(0);
+  const f = FORMATS[pick];
+  const checks = [
+    ["File signature", "The first bytes must be PNG, JPEG or WebP. The file name and extension are ignored."],
+    ["Size", `At most ${MAX_UPLOAD_MB} MB.`],
+    ["Pixels decode", "Pillow verifies the file and loads every pixel. A broken file is rejected here."],
+    ["Bomb guard", "At most 40 million pixels, so a tiny file cannot expand into a huge one."],
+    ["Metadata removed", "A clean copy is saved with pixels only. EXIF and GPS are dropped."],
+    ["Fingerprint", "SHA-256 of the original bytes. It catches duplicates and keeps exports idempotent."],
+  ];
+  return (
+    <div className="grid gap-4">
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-ink3">Try a file type</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {FORMATS.map((item, index) => (
+            <button key={item.name} type="button" aria-pressed={index === pick} onClick={() => setPick(index)} className={`btn ${index === pick ? "btn-primary" : ""}`}>
+              {item.name}
+            </button>
+          ))}
+        </div>
+        <div className={`mt-3 rounded-lg border px-3 py-2 ${f.ok ? "border-good bg-goodSoft" : "border-bad bg-badSoft"}`}>
+          <p className="font-mono text-sm">{f.head.map(hex).join(" ")} …</p>
+          <p className="mt-1 text-xs text-ink2">{f.note}</p>
+        </div>
+        {trip && (
+          <p className="mt-2 font-mono text-[11px] text-ink3">
+            This lab&apos;s photo: {kb(trip.bytes.length)}, starts {Array.from(trip.bytes.slice(0, 3)).map(hex).join(" ")}, so it is a JPEG.
+          </p>
+        )}
+      </div>
+      <ol className="grid gap-1.5 sm:grid-cols-2">
+        {checks.map(([name, body], index) => (
+          <li key={name} className="rounded-lg border border-line bg-bg px-3 py-2">
+            <p className="text-xs font-semibold"><span className="font-mono text-accent">{index + 1}</span> · {name}</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-ink2">{body}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+const SIZES: [number, number][] = [[3000, 4000], [4000, 3000], [1080, 1440], [480, 640]];
+
+function fit(w: number, h: number): [number, number] {
+  const scale = Math.min(1, MAX_PX / w, MAX_PX / h);
+  return [Math.round(w * scale), Math.round(h * scale)];
+}
+
+function ResizeStep({ trip }: { trip: RoundTrip | null }) {
+  const [pick, setPick] = useState(0);
+  const [w, h] = SIZES[pick];
+  const [nw, nh] = fit(w, h);
+  const box = 150;
+  const k = box / Math.max(w, h);
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap gap-2">
+        {SIZES.map(([sw, sh], index) => (
+          <button key={`${sw}x${sh}`} type="button" aria-pressed={index === pick} onClick={() => setPick(index)} className={`btn ${index === pick ? "btn-primary" : ""}`}>
+            {sw} × {sh}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-end justify-center gap-8">
+        <div className="text-center">
+          <div className="mx-auto rounded border border-line bg-surface2" style={{ width: w * k, height: h * k }} />
+          <p className="mt-2 font-mono text-[11px] text-ink3">stored {w} × {h}</p>
+        </div>
+        <span className="pb-8 text-ink3">→</span>
+        <div className="text-center">
+          <div className="mx-auto rounded border-2 border-accent bg-accentSoft" style={{ width: nw * k, height: nh * k }} />
+          <p className="mt-2 font-mono text-[11px] text-accent">sent {nw} × {nh}</p>
+        </div>
+      </div>
+      <div className="rounded-lg border border-line bg-bg p-3 font-mono text-[11px] leading-5 text-ink2">
+        <p>scale = min(1, {MAX_PX} ÷ {w}, {MAX_PX} ÷ {h}) = {Math.min(1, MAX_PX / w, MAX_PX / h).toFixed(3)}</p>
+        <p>{w} × {h} → {nw} × {nh}{nw === w && nh === h ? " · already small enough, never enlarged" : " · the shape is kept"}</p>
+        <p>convert to RGB · save as JPEG, quality {Math.round(JPEG_QUALITY * 100)}</p>
+        {trip && <p>this lab&apos;s photo: {N * BLOCK} × {N * BLOCK} → {kb(trip.bytes.length)} JPEG</p>}
+      </div>
+    </div>
+  );
+}
+
+function Base64Walk({ trip, reverse }: { trip: RoundTrip | null; reverse: boolean }) {
+  if (!trip) return <p className="text-sm text-ink3">Making the JPEG…</p>;
+  const three = Array.from(trip.bytes.slice(0, 3));
+  const joined = three.map(bits).join("");
+  const groups = [0, 1, 2, 3].map((i) => joined.slice(i * 6, i * 6 + 6));
+  const values = groups.map((g) => parseInt(g, 2));
+  const chars = values.map((v) => B64[v]);
+  const byteRow = (
+    <div className="grid grid-cols-3 gap-2">
+      {three.map((byte, i) => (
+        <div key={i} className="rounded-lg border border-line bg-bg p-2 text-center">
+          <div className="text-[9px] text-ink3">byte {i + 1}</div>
+          <div className="font-mono text-sm font-semibold">{hex(byte)}</div>
+          <div className="font-mono text-[10px] text-ink2">{bits(byte)}</div>
+        </div>
+      ))}
+    </div>
+  );
+  const charRow = (
+    <div className="grid grid-cols-4 gap-2">
+      {groups.map((g, i) => (
+        <div key={i} className="rounded-lg border border-accent bg-accentSoft p-2 text-center">
+          <div className="font-mono text-[10px] text-ink2">{g}</div>
+          <div className="text-[9px] text-ink3">= {values[i]}</div>
+          <div className="font-mono text-lg font-bold">{chars[i]}</div>
+        </div>
+      ))}
+    </div>
+  );
+  const textLen = trip.base64.length;
+  return (
+    <div className="grid gap-3">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-ink3">{reverse ? "4 characters in" : "3 bytes in"}</p>
+      {reverse ? charRow : byteRow}
+      <p className="text-center text-xs text-ink3">
+        {reverse ? "each character is 6 bits → join → cut into 8-bit bytes" : "24 bits → cut into four 6-bit groups → look each up in A–Z a–z 0–9 + /"}
+      </p>
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-ink3">{reverse ? "3 bytes out" : "4 characters out"}</p>
+      {reverse ? byteRow : charRow}
+      <div className="rounded-lg bg-code px-3 py-2 font-mono text-[11px] leading-5 text-codeInk break-all">
+        {reverse ? (
+          <>
+            <p>&quot;{trip.base64.slice(0, 24)}…&quot; ({textLen} characters)</p>
+            <p>→ {Array.from(trip.bytes.slice(0, 8)).map(hex).join(" ")} … ({trip.bytes.length} bytes, identical to what VASTRA encoded)</p>
+          </>
+        ) : (
+          <>
+            <p>{`{"inline_data": {"mime_type": "image/jpeg",`}</p>
+            <p>{`  "data": "${trip.base64.slice(0, 32)}…"}}`}</p>
+          </>
+        )}
+      </div>
+      <p className="font-mono text-[11px] text-ink2">
+        {trip.bytes.length} bytes → {textLen} characters · about {Math.round((textLen / trip.bytes.length - 1) * 100)}% larger · every JPEG starts “/9j/”
+      </p>
+    </div>
+  );
+}
+
+function DecodeStep({ trip, cell, onPick }: { trip: RoundTrip | null; cell: Cell; onPick: (cell: Cell) => void }) {
+  const original = GRID[cell.r][cell.c];
+  const decoded = trip?.decoded[cell.r][cell.c];
+  return (
+    <div className="grid gap-4 lg:grid-cols-[auto_1fr] lg:items-start">
+      <div>
+        <div className="grid w-fit grid-cols-8 gap-0.5 rounded-lg border border-line bg-bg p-1">
+          {GRID.map((row, r) => row.map((rgb, c) => {
+            const px = trip?.decoded[r][c] ?? rgb;
+            const on = sameCell(cell, { r, c });
+            return (
+              <button
+                key={`${r}-${c}`}
+                type="button"
+                aria-pressed={on}
+                aria-label={`Row ${r + 1}, column ${c + 1}`}
+                onClick={() => onPick({ r, c })}
+                className="h-6 w-6 rounded-[2px] sm:h-7 sm:w-7"
+                style={{ background: rgbCss(px), outline: on ? "2px solid var(--accent)" : undefined, outlineOffset: 1 }}
+              />
+            );
+          }))}
+        </div>
+        <p className="mt-2 text-[11px] text-ink3">Decoded by this browser from the JPEG bytes. Click a square.</p>
+      </div>
+      <div className="grid gap-2">
+        <div className="rounded-lg border border-line bg-bg px-3 py-2 font-mono text-[11px] leading-5 text-ink2">
+          <p>JPEG bytes → undo the compression → a grid of pixels</p>
+          <p>{N * BLOCK} × {N * BLOCK} pixels × 3 channels = {(N * BLOCK) ** 2 * 3} numbers</p>
+          <p className="text-ink3">In code: PIL Image.open, OpenCV imdecode, or a Hugging Face processor. Gemini does this inside its own servers.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-lg border border-line bg-bg p-2">
+            <p className="text-[10px] text-ink3">Before JPEG</p>
+            <p className="font-mono text-sm">{original.join(", ")}</p>
+          </div>
+          <div className="rounded-lg border border-accent bg-accentSoft p-2">
+            <p className="text-[10px] text-ink3">After decode</p>
+            <p className="font-mono text-sm">{decoded ? decoded.join(", ") : "…"}</p>
+          </div>
+        </div>
+        {decoded && (
+          <p className="text-[11px] text-ink2">
+            Difference {decoded.map((v, i) => Math.abs(v - original[i])).join(", ")}. JPEG is lossy, so values can move by a few units. The colour is the same. The next steps use the grid values.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function VisionEncoderLab() {
   const reduced = useReducedMotion();
   const [stage, setStage] = useState(0);
@@ -285,6 +566,7 @@ export default function VisionEncoderLab() {
   const [queryPinned, setQueryPinned] = useState(false);
   const [textBeat, setTextBeat] = useState(0);
   const [pieceCount, setPieceCount] = useState(0);
+  const trip = useJpegRoundTrip();
 
   useEffect(() => {
     if (reduced === false) setPlaying(true);
@@ -400,7 +682,8 @@ export default function VisionEncoderLab() {
         <div className="eyebrow">Vision encoder</div>
         <h2 className="mt-1 text-2xl font-bold">How an image becomes text</h2>
         <p className="mt-1 max-w-[75ch] text-sm text-ink2">
-          Play the {STAGES.length} steps, or click any stage. Click a square to follow one pixel through normalization, the 2×2 patch it belongs to, the 12 numbers of that patch, the matrix multiply, the four-number token, and the word the language model writes.
+          Play the {STAGES.length} steps, or click any stage. Steps 2–4 run in VASTRA: check the upload, shrink it to a JPEG, and pack it as Base64 text inside the request.
+          Steps 5–14 run at Gemini: unpack the text and the JPEG, then follow one pixel through normalization, the 2×2 patch it belongs to, the 12 numbers of that patch, the matrix multiply, the four-number token, and the word the language model writes.
           This is a small working model: 8×8 pixels, 2×2 patches, and tokens of four numbers.
         </p>
       </div>
@@ -421,7 +704,7 @@ export default function VisionEncoderLab() {
         </button>
       </div>
 
-      <ol className="grid grid-cols-3 gap-1.5 sm:grid-cols-5 xl:grid-cols-9">
+      <ol className="grid grid-cols-3 gap-1.5 sm:grid-cols-5 lg:grid-cols-7">
         {STAGES.map((item, index) => {
           const on = index === stage;
           return (
@@ -435,7 +718,10 @@ export default function VisionEncoderLab() {
                 <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full font-mono text-[11px] ${index <= stage ? "bg-accent text-accentInk" : "bg-surface2 text-ink3"}`}>
                   {index + 1}
                 </span>
-                <span className="text-xs font-semibold">{item.short}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-semibold">{item.short}</span>
+                  <span className={`block text-[9px] ${item.where === "VASTRA" ? "text-accent" : "text-ink3"}`}>{item.where}</span>
+                </span>
               </button>
             </li>
           );
@@ -455,14 +741,22 @@ export default function VisionEncoderLab() {
         <div className="card min-h-[420px] min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-bold">{stage === S.text ? TEXT_BEATS[textBeat].title : stageMeta.title}</h3>
-            <span className="chip chip-llm">{stage === S.text ? `Text ${textBeat + 1} of ${TEXT_BEATS.length}` : `Step ${stage + 1} of ${STAGES.length}`}</span>
+            <span className="flex gap-1.5">
+              <span className="chip">Runs in {stageMeta.where}</span>
+              <span className="chip chip-llm">{stage === S.text ? `Text ${textBeat + 1} of ${TEXT_BEATS.length}` : `Step ${stage + 1} of ${STAGES.length}`}</span>
+            </span>
           </div>
           <div className="mt-4">
             <AnimatePresence mode="wait">
               <motion.div key={stage === S.text ? TEXT_BEATS[textBeat].id : stageMeta.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: reduced ? 0 : 0.25 }}>
-                {stage <= S.norm && (
+                {(stage === S.image || stage === S.pixels || stage === S.norm) && (
                   <PixelGrid stage={stage} cell={cell} onPick={pickCell} />
                 )}
+                {stage === S.ingest && <IngestStep trip={trip} />}
+                {stage === S.resize && <ResizeStep trip={trip} />}
+                {stage === S.b64enc && <Base64Walk trip={trip} reverse={false} />}
+                {stage === S.b64dec && <Base64Walk trip={trip} reverse />}
+                {stage === S.decode && <DecodeStep trip={trip} cell={cell} onPick={pickCell} />}
                 {stage === S.patch && (
                   <PatchStep selected={activePatch} cell={cell} onPick={pickPatch} />
                 )}
@@ -494,6 +788,7 @@ export default function VisionEncoderLab() {
             cell={cell}
             rgb={rgb}
             normalized={normalized}
+            trip={trip}
             patchId={patchId}
             token={token}
             query={query}
@@ -506,7 +801,7 @@ export default function VisionEncoderLab() {
 }
 
 function PixelGrid({ stage, cell, onPick }: { stage: number; cell: Cell; onPick: (cell: Cell) => void }) {
-  const loose = stage >= 1;
+  const loose = stage >= S.pixels;
   return (
     <div className="mx-auto w-fit">
       <div
@@ -536,7 +831,7 @@ function PixelGrid({ stage, cell, onPick }: { stage: number; cell: Cell; onPick:
         )}
       </div>
       <p className="mt-3 text-center text-[11px] text-ink3">
-        {stage === 0 ? "One picture. Click a square to pin a pixel before it splits apart." : "Each square is one pixel. Click one to pin it."}
+        {stage === S.image ? "One picture. Click a square to pin a pixel before it splits apart." : "Each square is one pixel. Click one to pin it."}
       </p>
     </div>
   );
@@ -1088,6 +1383,11 @@ function TextStage({
 function StageCopy({ stage, beat }: { stage: number; beat: number }) {
   const copy = [
     "The photograph is a rectangle of colour. At this step it is still one picture. The encoder has not made a word.",
+    `The seller's photo arrives from the browser, the API, or a batch as a normal file upload of raw bytes. VASTRA reads the first bytes to find the real format: PNG, JPEG or WebP pass, and TIFF, PDF or anything else is rejected. It also checks the size (at most ${MAX_UPLOAD_MB} MB), makes sure every pixel decodes, blocks decompression bombs, saves a clean copy without EXIF or GPS, and records a SHA-256 fingerprint.`,
+    `Before a model call, the model gateway opens the clean copy, converts it to RGB, and shrinks it so neither side is above ${MAX_PX} px. The shape is kept and a small photo is never enlarged. It is saved again as a JPEG at quality ${Math.round(JPEG_QUALITY * 100)}. A smaller photo means fewer bytes to send and a fixed, predictable token bill.`,
+    "JSON can only carry text, so the JPEG bytes are written as Base64. Every 3 bytes (24 bits) become four 6-bit groups, and each group is one of 64 characters: A–Z, a–z, 0–9, + and /. In Python this is base64.b64encode. The text is about a third larger than the bytes. It goes into the Gemini request as inline_data with mime_type image/jpeg, next to the prompt.",
+    "This step happens at Google, not in VASTRA. Gemini reads the Base64 text and runs the same table backwards: each character becomes 6 bits, and every 8 bits become one byte. The result is exactly the JPEG bytes VASTRA sent, byte for byte. Nothing is lost in Base64.",
+    "The JPEG bytes are compressed. Decoding undoes the compression and gives a grid of pixels, each with red, green and blue. In code this is PIL, OpenCV, or a Hugging Face processor. Google does not publish what Gemini uses. JPEG is lossy, so a value can move by a few units, but the colour stays the same.",
     "The picture is stored as a grid. Every pixel is three integers: red, green, and blue, each from 0 to 255. Click a square and those three numbers stay with you.",
     "Each channel is divided by 255, then shifted by a fixed mean and spread. The colour on screen is unchanged. Each pixel is still one pixel, and it still has three numbers. Those three are the ones the next step groups.",
     "A patch is one square of neighbouring pixels. This lab cuts the 8×8 grid into sixteen 2×2 squares, and the squares do not overlap. The pixel you clicked stays with the three pixels in the same square. Four pixels, three normalized numbers each. Nothing has been averaged yet.",
@@ -1117,6 +1417,7 @@ function Inspector({
   cell,
   rgb,
   normalized,
+  trip,
   patchId,
   token,
   query,
@@ -1127,12 +1428,41 @@ function Inspector({
   cell: Cell;
   rgb: RGB;
   normalized: number[];
+  trip: RoundTrip | null;
   patchId: number;
   token: number[];
   query: number;
   weight: number;
 }) {
   const names = ["R", "G", "B"] as const;
+  if (stage >= S.ingest && stage <= S.b64dec) {
+    const facts: [string, string][] = [
+      ["Runs in", STAGES[stage].where],
+      ["Input", ["", "raw file bytes", "clean image file", "JPEG bytes", "Base64 text"][stage]],
+      ["Output", ["", "clean copy, no EXIF", `JPEG ≤ ${MAX_PX} px`, "Base64 text in JSON", "JPEG bytes"][stage]],
+      ["Code", ["", "storage.py · Pillow", "gateway.py · Pillow", "gateway.py · base64", "Google servers"][stage]],
+    ];
+    return (
+      <div className="space-y-3 border-t border-line pt-3 text-sm">
+        <dl className="grid grid-cols-2 gap-2">
+          {facts.map(([k, v]) => (
+            <div key={k} className="rounded-lg border border-line bg-bg p-2">
+              <dt className="text-[11px] text-ink3">{k}</dt>
+              <dd className="font-mono text-xs font-semibold">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {trip && (
+          <p className="font-mono text-[11px] text-ink2">
+            Lab photo: {kb(trip.bytes.length)} JPEG = {trip.base64.length} Base64 characters
+          </p>
+        )}
+        <p className="text-[11px] leading-relaxed text-ink3">
+          Real numbers from this browser: it draws the 8×8 grid as a {N * BLOCK} px JPEG and encodes it. A {MAX_PX} px product photo goes through the same steps with more bytes.
+        </p>
+      </div>
+    );
+  }
   if (stage === S.text) {
     return (
       <div className="space-y-3 border-t border-line pt-3 text-sm">

@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VASTRA AI go-to-market architecture</title>
+<meta name="claude:search" content="Solution architecture for taking VASTRA AI, a multi-tenant fashion catalogue engine, to small Indian ethnic-wear sellers through social-media subscriptions. Compares a hosted storefront model with an engine-behind-your-site model, with hand-drawn architecture diagrams, a subscription funnel, a comparison table and a phased roadmap. Reads like a SaaS architecture review or product strategy brief.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@500;650;750&family=Hind:wght@400;500;600&display=swap">
+<style>
+/* VOICE: architecture review for a founder: verdict first, then the drawings that carry it.
+   IDEA: a block-printed tag card for an ethnic-wear label: madder field, indigo and marigold threads.
+   PICTURE: one engine, two front doors: the overview diagram fills the first screen.
+   COLOUR and TYPE: madder red dominant, indigo support, marigold accent on white; Anek Latin + Hind (Indian type foundries).
+   LAYOUT: madder title band, overview figure, then sections each led by a heading that states its point. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#14110f);--ink:light-dark(#1d1915,#f2ece4);--mute:light-dark(#5f5850,#b4aa9e);
+--line:light-dark(#e6dfd6,#3a332c);--line2:light-dark(#b9afa3,#6f665c);--card:light-dark(#ffffff,#1d1916);--paper:light-dark(#faf6f1,#1a1613);
+--madder:light-dark(#a3341f,#e3725a);--madder-soft:light-dark(#fbe9e4,#3a1c15);--madder-band:light-dark(#9b2f1b,#5a1d12);
+--indigo:light-dark(#273f86,#93a8f0);--indigo-soft:light-dark(#e8edfb,#1c2442);
+--mari:light-dark(#b9780a,#f0b84c);--mari-soft:light-dark(#fdf2dc,#3a2c10);
+--sans:'Hind',system-ui,-apple-system,'Segoe UI',sans-serif;--disp:'Anek Latin','Hind',system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 var(--sans);overflow-x:clip}
+h1,h2,h3{font-family:var(--disp);line-height:1.08;text-wrap:balance;margin:0}
+h2{font-size:clamp(26px,3.2vw,36px);font-weight:750}h3{font-size:20px;font-weight:650}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.in{max-width:1240px;margin:0 auto}
+p{margin:.6em 0;max-width:70ch}.mute{color:var(--mute)}.small{font-size:14px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--madder-band);color:#fff7ef}
+.top .in{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:end}
+.top h1{font-size:clamp(34px,5vw,52px);font-weight:750;line-height:1.05}
+.top p{color:#fbe3d9;font-size:17.5px}
+.verdict{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);border-radius:14px;padding:18px 20px}
+.verdict b{font-family:var(--disp);font-size:20px;display:block;margin-bottom:4px;color:#fff}
+.verdict p{margin:.3em 0;font-size:15.5px}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14.5px;padding:6px 12px;border-radius:999px;border:1px solid var(--line)}
+nav.scroll a:hover{border-color:var(--madder);color:var(--madder)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+@media(max-width:760px){.top .in{grid-template-columns:1fr}}
+/* diagrams */
+figure{margin:18px 0 0}figure .scroll{border:1px solid var(--line);border-radius:14px;background:var(--paper);padding:10px}
+svg.d{display:block;width:100%;height:auto;min-width:860px;color:var(--ink)}
+svg.d text{fill:currentColor;font:13px var(--sans)}svg.d .t{font-weight:600;font-family:var(--disp);font-size:14.5px}
+svg.d .s{font-size:11.5px;fill:var(--mute)}svg.d .h{font-family:var(--disp);font-weight:650;font-size:15px;fill:var(--madder)}
+svg.d .bx{fill:var(--card);stroke:var(--line2);stroke-width:1.2}svg.d .en{fill:var(--madder-soft);stroke:var(--madder);stroke-width:1.8}
+svg.d .ma{fill:var(--indigo-soft);stroke:var(--indigo);stroke-width:1.6}svg.d .mb{fill:var(--mari-soft);stroke:var(--mari);stroke-width:1.6}
+svg.d .ct{fill:none;stroke:var(--line2);stroke-dasharray:5 5;stroke-width:1.2}svg.d .sep{stroke:var(--line);stroke-width:1}
+svg.d .ar{stroke:currentColor;stroke-width:1.4;fill:none}svg.d .arm{stroke:var(--madder);stroke-width:1.8;fill:none}svg.d .ari{stroke:var(--indigo);stroke-width:1.8;fill:none}
+svg.d .bdm{fill:var(--madder)}svg.d .bdi{fill:var(--indigo)}svg.d .bt{fill:#fff;font:700 11px var(--sans);text-anchor:middle}
+figcaption{font-size:14.5px;color:var(--mute);margin-top:10px;max-width:90ch}
+.swipe{font-size:13px;color:var(--mute);display:none}@media(max-width:900px){.swipe{display:block}}
+</style>
+
+<header class="band top">
+ <div class="in">
+  <div>
+   <h1>VASTRA AI: one engine, two front doors</h1>
+   <p>How small Indian family ethnic-wear sellers, listing 5,000–10,000 products a year, find VASTRA on social media, subscribe, and use it either as their shop or as the catalogue engine behind the shop they already have.</p>
+  </div>
+  <div class="verdict">
+   <b>Your thinking is aligned, with one change</b>
+   <p>Both situations are real and worth serving. Don't redesign VASTRA into a shop, though. Keep the catalogue engine as the shared core and put two front doors on it: a hosted storefront for sellers without a site (Model A), and an API and plugin layer for sellers who have one (Model B).</p>
+   <p>Build Model B first. It is faster to ship, and it doesn't make you run payments, orders and returns.</p>
+  </div>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+ <a href="#overview">Overview</a><a href="#refine">Refinements</a><a href="#compare">A vs B</a><a href="#funnel">Subscription funnel</a><a href="#model-a">Model A: Store</a><a href="#model-b">Model B: Engine</a><a href="#shared">Shared platform</a><a href="#roadmap">Roadmap</a>
+</nav>
+
+<section class="band" id="overview"><div class="in">
+ <h2>Every tenant enters through the same funnel and uses the same engine</h2>
+ <p class="mute">What changes between the two models is only where the approved product record ends up: on a VASTRA-hosted shop, or written back into the seller's own site.</p>
+ <figure>
+  <div class="scroll">
+  <svg class="d" viewBox="0 0 1120 470" role="img" aria-label="Overview: social ads lead to subscription and tenant provisioning; a shared VASTRA platform with the catalogue engine feeds Model A hosted store, Model B engine behind the seller's site, and channel feeds.">
+   <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+   <text class="h" x="16" y="28">Acquire</text>
+   <rect class="bx" x="16" y="48" width="200" height="56" rx="10"/><text class="t" x="116" y="72" text-anchor="middle">Social ads</text><text class="s" x="116" y="91" text-anchor="middle">Instagram · Facebook · YouTube</text>
+   <rect class="bx" x="16" y="126" width="200" height="56" rx="10"/><text class="t" x="116" y="150" text-anchor="middle">Landing page</text><text class="s" x="116" y="169" text-anchor="middle">Pricing · demo video · UTM</text>
+   <rect class="bx" x="16" y="204" width="200" height="56" rx="10"/><text class="t" x="116" y="228" text-anchor="middle">Sign-up + free trial</text><text class="s" x="116" y="247" text-anchor="middle">Phone OTP · trial listings</text>
+   <rect class="bx" x="16" y="282" width="200" height="56" rx="10"/><text class="t" x="116" y="306" text-anchor="middle">Subscription</text><text class="s" x="116" y="325" text-anchor="middle">Razorpay · UPI AutoPay</text>
+   <rect class="bx" x="16" y="360" width="200" height="56" rx="10"/><text class="t" x="116" y="384" text-anchor="middle">Tenant provisioned</text><text class="s" x="116" y="403" text-anchor="middle">Config · roles · plan</text>
+   <g class="ar"><path d="M116 104V124" marker-end="url(#a1)"/><path d="M116 182V202" marker-end="url(#a1)"/><path d="M116 260V280" marker-end="url(#a1)"/><path d="M116 338V358" marker-end="url(#a1)"/><path d="M216 388H268" marker-end="url(#a1)"/></g>
+   <text class="s" x="242" y="380" text-anchor="middle">activate</text>
+
+   <rect class="ct" x="270" y="40" width="460" height="390" rx="14"/>
+   <text class="h" x="290" y="66">Shared VASTRA platform · one codebase</text>
+   <rect class="en" x="290" y="80" width="420" height="110" rx="10"/>
+   <text class="t" x="500" y="106" text-anchor="middle">VASTRA catalogue engine</text>
+   <text class="s" x="500" y="130" text-anchor="middle">Intake → Image quality → Visual agent → Evidence agent</text>
+   <text class="s" x="500" y="150" text-anchor="middle">→ Writer agent → Validation → Human review</text>
+   <text x="500" y="176" text-anchor="middle" font-size="12.5">Output: approved, evidence-backed product record</text>
+   <rect class="bx" x="290" y="208" width="202" height="56" rx="10"/><text class="t" x="391" y="232" text-anchor="middle">Catalogue store</text><text class="s" x="391" y="251" text-anchor="middle">Products · images · CDN</text>
+   <rect class="bx" x="508" y="208" width="202" height="56" rx="10"/><text class="t" x="609" y="232" text-anchor="middle">Model gateway</text><text class="s" x="609" y="251" text-anchor="middle">Low-cost vision LLM</text>
+   <rect class="bx" x="290" y="280" width="202" height="56" rx="10"/><text class="t" x="391" y="304" text-anchor="middle">Tenants &amp; identity</text><text class="s" x="391" y="323" text-anchor="middle">Roles · config versions</text>
+   <rect class="bx" x="508" y="280" width="202" height="56" rx="10"/><text class="t" x="609" y="304" text-anchor="middle">Plans &amp; metering</text><text class="s" x="609" y="323" text-anchor="middle">Listings used per month</text>
+   <rect class="bx" x="290" y="352" width="202" height="56" rx="10"/><text class="t" x="391" y="376" text-anchor="middle">Audit &amp; observability</text><text class="s" x="391" y="395" text-anchor="middle">Every claim traceable</text>
+   <rect class="bx" x="508" y="352" width="202" height="56" rx="10"/><text class="t" x="609" y="376" text-anchor="middle">Admin &amp; support</text><text class="s" x="609" y="395" text-anchor="middle">Feuji operations console</text>
+
+   <text class="h" x="770" y="28">Where the record goes</text>
+   <rect class="ma" x="770" y="48" width="334" height="140" rx="12"/>
+   <text class="t" x="790" y="76">Model A · VASTRA Store</text>
+   <text x="790" y="100" font-size="13">Hosted shop for each tenant</text>
+   <text class="s" x="790" y="122">brand.vastra.store or the seller's own domain</text>
+   <text class="s" x="790" y="142">Catalogue · cart · payments · orders · shipping</text>
+   <text class="s" x="790" y="162">Shoppers buy on the VASTRA-hosted site</text>
+   <rect class="mb" x="770" y="212" width="334" height="140" rx="12"/>
+   <text class="t" x="790" y="240">Model B · VASTRA Engine</text>
+   <text x="790" y="264" font-size="13">Runs behind the seller's own site</text>
+   <text class="s" x="790" y="286">REST API · webhooks · Shopify and Woo apps</text>
+   <text class="s" x="790" y="306">Embeddable upload-and-review widget</text>
+   <text class="s" x="790" y="326">Writes approved listings back to their store</text>
+   <rect class="ct" x="770" y="376" width="334" height="60" rx="12"/>
+   <text class="t" x="790" y="401">Add-on · Channel feeds</text>
+   <text class="s" x="790" y="421">Marketplace upload files · WhatsApp catalogue</text>
+   <g class="ar"><path d="M710 120H766" marker-end="url(#a1)"/><path d="M710 160C740 160 740 282 766 282" marker-end="url(#a1)"/><path d="M730 406H766" marker-end="url(#a1)"/></g>
+   <text class="s" x="738" y="112" text-anchor="middle">publish</text>
+   <text class="s" x="748" y="230" text-anchor="middle">API</text>
+   <text class="s" x="748" y="398" text-anchor="middle">export</text>
+  </svg>
+  </div>
+  <div class="swipe">Swipe sideways to see the full diagram.</div>
+  <figcaption>The engine, the data model and the billing are built once. Model A and Model B are thin delivery layers on top, and channel feeds are an export option either kind of tenant can switch on.</figcaption>
+ </figure>
+</div></section>
+
+<style>
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:20px}
+.card{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--card)}
+.card h3{margin-bottom:6px}.card p{font-size:15px;margin:.4em 0}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--madder-soft);color:var(--madder);margin-bottom:8px}
+.note{border-left:3px solid var(--mari);padding:4px 0 4px 14px;margin-top:20px;font-size:15px;max-width:80ch}
+</style>
+<section class="band" id="refine" style="background:var(--paper)"><div class="in">
+ <h2>Four refinements make the plan cheaper and faster to sell</h2>
+ <div class="grid4">
+  <div class="card"><span class="tag">Architecture</span><h3>Add a storefront, don't convert the app</h3><p>VASTRA's journey becomes the seller's back office, the "catalogue studio". The shop is a separate application that reads approved records. One engine then serves both models, and a fix to the agents reaches every tenant.</p></div>
+  <div class="card"><span class="tag">Market</span><h3>Add channel feeds as a third door</h3><p>Many family ethnic-wear businesses sell on Myntra, Ajio, Amazon, Flipkart, Meesho and Instagram or WhatsApp, not on their own site. Generating marketplace bulk-upload files and a WhatsApp catalogue from the same record costs little to build and meets them where they already sell.</p></div>
+  <div class="card"><span class="tag">Sequencing</span><h3>Ship Model B first, Model A on headless commerce</h3><p>Model A means running checkout, payments, orders, returns, GST invoices and COD reconciliation. That is an e-commerce company's scope, competing with Shopify, Wix and Dukaan. Build it on an open-source headless commerce engine such as Medusa or Saleor, not from scratch.</p></div>
+  <div class="card"><span class="tag">Pricing</span><h3>Charge per approved listing</h3><p>5,000–10,000 products a year is roughly 400–850 listings a month, or 15–30 a day. Plan tiers by listings per month fit how this segment works. Add the storefront as a higher tier, not a separate product.</p></div>
+ </div>
+ <p class="note"><b>Unit economics check.</b> At the earlier estimate of about $0.0009 in model cost per listing, a tenant listing 10,000 products a year uses roughly $9 of LLM tokens a year. Hosting, storage, support and reviewer time will dominate costs, so price on the hours saved, not on token cost. This uses the Gemini 2.5 Flash-Lite list price and is an estimate until a pilot measures it.</p>
+</div></section>
+
+<style>
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:18px}
+th,td{text-align:left;vertical-align:top;padding:11px 12px;border-bottom:1px solid var(--line)}
+thead th{font-family:var(--disp);font-size:16px;font-weight:650;border-bottom:2px solid var(--ink)}
+tbody th{font-weight:600;width:20%}
+td.a{border-left:3px solid var(--indigo)}td.b{border-left:3px solid var(--mari)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack th,.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack tbody th{padding-inline-start:0;font-family:var(--disp);font-size:15px;width:auto}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}td.a,td.b{border-left:0}}
+</style>
+<section class="band" id="compare"><div class="in">
+ <h2>Model B is quicker to market; Model A earns more per tenant</h2>
+ <table class="stack">
+  <thead><tr><th>Question</th><th>Model A · VASTRA Store</th><th>Model B · VASTRA Engine</th></tr></thead>
+  <tbody>
+   <tr><th>Who it's for</th><td class="a">Sellers on Instagram, WhatsApp or marketplaces only, with no website</td><td class="b">Sellers with a Shopify or WooCommerce store, a custom site, or a developer</td></tr>
+   <tr><th>What the seller does</th><td class="a">Uploads photos, approves listings, manages stock and orders, all in VASTRA</td><td class="b">Uploads styles in their own admin, or in the VASTRA widget; listings appear on their site</td></tr>
+   <tr><th>What you must build</th><td class="a">Engine plus storefront, themes, cart, checkout, payments, orders, returns, shipping, GST invoices, notifications</td><td class="b">Engine plus API gateway, webhooks, Shopify app, WooCommerce plugin, widget, field mapping, developer portal</td></tr>
+   <tr><th>Indicative build</th><td class="a">About 12–16 weeks on a headless commerce engine, after Model B</td><td class="b">About 6–8 weeks for API, CSV and Shopify; plugins add 2–4 weeks each</td></tr>
+   <tr><th>Your operational load</th><td class="a">High: shop uptime, payment issues, shopper data, disputes, delivery escalations</td><td class="b">Low: you process the catalogue; the seller runs the shop</td></tr>
+   <tr><th>Revenue per tenant</th><td class="a">Higher: subscription, storefront tier, optional fee per order</td><td class="b">Lower: subscription plus listing overage</td></tr>
+   <tr><th>Data role (DPDP Act)</th><td class="a">You hold shoppers' personal data for the seller</td><td class="b">You process only product data and seller users</td></tr>
+   <tr><th>Biggest risk</th><td class="a">Competing with established shop builders on features that aren't your edge</td><td class="b">Integration support load across many store setups</td></tr>
+   <tr><th>Your edge</th><td class="a">Shop filters built from evidence-backed attributes (fabric, neckline, sleeve, work type)</td><td class="b">Drops into what they already use; no migration</td></tr>
+  </tbody>
+ </table>
+ <p class="small mute">Build durations are planning estimates for a small team. Validate them against your team's capacity.</p>
+</div></section>
+
+<section class="band" id="funnel" style="background:var(--paper)"><div class="in">
+ <h2>The ad link lands on a trial, and payment success provisions the tenant</h2>
+ <figure>
+  <div class="scroll">
+  <svg class="d" viewBox="0 0 1120 250" role="img" aria-label="Subscription funnel: ad click, landing page, sign up, free trial, choose plan and mode, pay, go live; failed payments go to retries, reminders, a grace period and read-only mode.">
+   <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+   <rect class="bx" x="8" y="50" width="140" height="70" rx="10"/><text class="t" x="78" y="80" text-anchor="middle">Ad click</text><text class="s" x="78" y="100" text-anchor="middle">Reel or story ad</text>
+   <rect class="bx" x="166" y="50" width="140" height="70" rx="10"/><text class="t" x="236" y="80" text-anchor="middle">Landing page</text><text class="s" x="236" y="100" text-anchor="middle">UTM source kept</text>
+   <rect class="bx" x="324" y="50" width="140" height="70" rx="10"/><text class="t" x="394" y="80" text-anchor="middle">Sign up</text><text class="s" x="394" y="100" text-anchor="middle">Phone OTP or Google</text>
+   <rect class="bx" x="482" y="50" width="140" height="70" rx="10"/><text class="t" x="552" y="80" text-anchor="middle">Free trial</text><text class="s" x="552" y="100" text-anchor="middle">Sample listings</text>
+   <rect class="bx" x="640" y="50" width="140" height="70" rx="10"/><text class="t" x="710" y="80" text-anchor="middle">Choose plan</text><text class="s" x="710" y="100" text-anchor="middle">+ Store or Engine</text>
+   <rect class="en" x="798" y="50" width="140" height="70" rx="10"/><text class="t" x="868" y="80" text-anchor="middle">Pay</text><text class="s" x="868" y="100" text-anchor="middle">Razorpay mandate</text>
+   <rect class="ma" x="956" y="50" width="148" height="70" rx="10"/><text class="t" x="1030" y="80" text-anchor="middle">Go live</text><text class="s" x="1030" y="100" text-anchor="middle">Tenant + onboarding</text>
+   <g class="ar"><path d="M148 85H164" marker-end="url(#a2)"/><path d="M306 85H322" marker-end="url(#a2)"/><path d="M464 85H480" marker-end="url(#a2)"/><path d="M622 85H638" marker-end="url(#a2)"/><path d="M780 85H796" marker-end="url(#a2)"/><path d="M938 85H954" marker-end="url(#a2)"/><path d="M868 120V170" marker-end="url(#a2)" stroke-dasharray="4 3"/></g>
+   <text class="s" x="1030" y="38" text-anchor="middle">subscription.activated webhook</text>
+   <text class="s" x="878" y="150">payment fails</text>
+   <rect class="ct" x="560" y="172" width="544" height="56" rx="10"/>
+   <text class="t" x="832" y="196" text-anchor="middle">Retry → WhatsApp and email reminder → grace period → read-only</text>
+   <text class="s" x="832" y="216" text-anchor="middle">Listings stay live in Model B; new processing pauses until payment succeeds</text>
+  </svg>
+  </div>
+  <div class="swipe">Swipe sideways to see the full diagram.</div>
+  <figcaption>Use Razorpay Subscriptions (or a similar Indian gateway) so sellers can pay by UPI AutoPay or card e-mandate under RBI's recurring-payment rules. Provision the tenant only on the gateway's signed activation webhook, never on the browser's "success" redirect. Keep the UTM source on the tenant record so you know which ad paid for itself.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band" id="model-a"><div class="in">
+ <h2>Model A turns VASTRA's approved records into a shop with better filters than its rivals</h2>
+ <p class="mute">The seller works in the console; shoppers only ever see the storefront. The numbered paths are listing a product (madder) and selling it (indigo).</p>
+ <figure>
+  <div class="scroll">
+  <svg class="d" viewBox="0 0 1120 630" role="img" aria-label="Model A architecture in six layers: people, edge, apps, services, data and external providers, with the listing path from seller console to engine to search to storefront and the buying path from storefront to checkout, payments, orders, shipping and notifications.">
+   <defs><marker id="a3m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--madder)"/></marker><marker id="a3i" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--indigo)"/></marker><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+   <g class="sep"><path d="M16 96H1104"/><path d="M16 176H1104"/><path d="M16 268H1104"/><path d="M16 446H1104"/><path d="M16 532H1104"/></g>
+   <text class="h" x="16" y="62">People</text><text class="h" x="16" y="140">Edge</text><text class="h" x="16" y="226">Apps</text><text class="h" x="16" y="360">Services</text><text class="h" x="16" y="494">Data</text><text class="h" x="16" y="580">External</text>
+
+   <rect class="ma" x="140" y="30" width="300" height="50" rx="10"/><text class="t" x="290" y="60" text-anchor="middle">Shoppers (mobile web)</text>
+   <rect class="bx" x="470" y="30" width="330" height="50" rx="10"/><text class="t" x="635" y="60" text-anchor="middle">Seller team: owner · catalogue · reviewer</text>
+   <rect class="bx" x="830" y="30" width="274" height="50" rx="10"/><text class="t" x="967" y="60" text-anchor="middle">Feuji operations</text>
+
+   <rect class="bx" x="140" y="110" width="964" height="50" rx="10"/><text class="t" x="622" y="133" text-anchor="middle">CDN + WAF · TLS · tenant resolved from host name</text><text class="s" x="622" y="151" text-anchor="middle">brand.vastra.store, or the seller's own domain via CNAME</text>
+
+   <rect class="ma" x="140" y="188" width="460" height="64" rx="10"/><text class="t" x="370" y="214" text-anchor="middle">Storefront · Next.js, theme per tenant</text><text class="s" x="370" y="236" text-anchor="middle">Home · category · product · search · cart · checkout</text>
+   <rect class="en" x="630" y="188" width="474" height="64" rx="10"/><text class="t" x="867" y="214" text-anchor="middle">Seller console · catalogue studio</text><text class="s" x="867" y="236" text-anchor="middle">VASTRA journey · stock · prices · orders · offers</text>
+
+   <rect class="bx" x="140" y="282" width="214" height="62" rx="10"/><text class="t" x="247" y="308" text-anchor="middle">Cart &amp; checkout</text><text class="s" x="247" y="328" text-anchor="middle">Address · COD check</text>
+   <rect class="bx" x="390" y="282" width="214" height="62" rx="10"/><text class="t" x="497" y="308" text-anchor="middle">Product &amp; search</text><text class="s" x="497" y="328" text-anchor="middle">Attribute filters</text>
+   <rect class="en" x="640" y="282" width="214" height="62" rx="10"/><text class="t" x="747" y="308" text-anchor="middle">Catalogue engine</text><text class="s" x="747" y="328" text-anchor="middle">Agents + review</text>
+   <rect class="bx" x="890" y="282" width="214" height="62" rx="10"/><text class="t" x="997" y="308" text-anchor="middle">GST invoicing</text><text class="s" x="997" y="328" text-anchor="middle">Seller's GSTIN</text>
+   <rect class="bx" x="140" y="372" width="214" height="62" rx="10"/><text class="t" x="247" y="398" text-anchor="middle">Payments</text><text class="s" x="247" y="418" text-anchor="middle">UPI · cards · COD</text>
+   <rect class="bx" x="390" y="372" width="214" height="62" rx="10"/><text class="t" x="497" y="398" text-anchor="middle">Orders &amp; returns</text><text class="s" x="497" y="418" text-anchor="middle">Status · refunds · RTO</text>
+   <rect class="bx" x="640" y="372" width="214" height="62" rx="10"/><text class="t" x="747" y="398" text-anchor="middle">Shipping</text><text class="s" x="747" y="418" text-anchor="middle">Labels · tracking</text>
+   <rect class="bx" x="890" y="372" width="214" height="62" rx="10"/><text class="t" x="997" y="398" text-anchor="middle">Notifications</text><text class="s" x="997" y="418" text-anchor="middle">WhatsApp · SMS · email</text>
+
+   <rect class="bx" x="140" y="462" width="178" height="56" rx="10"/><text class="t" x="229" y="486" text-anchor="middle">PostgreSQL</text><text class="s" x="229" y="505" text-anchor="middle">Row-level security</text>
+   <rect class="bx" x="336.5" y="462" width="178" height="56" rx="10"/><text class="t" x="425.5" y="486" text-anchor="middle">Object storage</text><text class="s" x="425.5" y="505" text-anchor="middle">Images + CDN variants</text>
+   <rect class="bx" x="533" y="462" width="178" height="56" rx="10"/><text class="t" x="622" y="486" text-anchor="middle">Search index</text><text class="s" x="622" y="505" text-anchor="middle">Meilisearch</text>
+   <rect class="bx" x="729.5" y="462" width="178" height="56" rx="10"/><text class="t" x="818.5" y="486" text-anchor="middle">Queue &amp; events</text><text class="s" x="818.5" y="505" text-anchor="middle">Redis · Pub/Sub</text>
+   <rect class="bx" x="926" y="462" width="178" height="56" rx="10"/><text class="t" x="1015" y="486" text-anchor="middle">Analytics</text><text class="s" x="1015" y="505" text-anchor="middle">Sales · catalogue KPIs</text>
+
+   <rect class="bx" x="140" y="548" width="178" height="56" rx="10"/><text class="t" x="229" y="572" text-anchor="middle">Low-cost LLM</text><text class="s" x="229" y="591" text-anchor="middle">Via model gateway</text>
+   <rect class="bx" x="336.5" y="548" width="178" height="56" rx="10"/><text class="t" x="425.5" y="572" text-anchor="middle">Payment gateway</text><text class="s" x="425.5" y="591" text-anchor="middle">Seller's own account</text>
+   <rect class="bx" x="533" y="548" width="178" height="56" rx="10"/><text class="t" x="622" y="572" text-anchor="middle">Logistics</text><text class="s" x="622" y="591" text-anchor="middle">Shiprocket · Delhivery</text>
+   <rect class="bx" x="729.5" y="548" width="178" height="56" rx="10"/><text class="t" x="818.5" y="572" text-anchor="middle">WhatsApp BSP</text><text class="s" x="818.5" y="591" text-anchor="middle">Order updates</text>
+   <rect class="bx" x="926" y="548" width="178" height="56" rx="10"/><text class="t" x="1015" y="572" text-anchor="middle">Ad pixels</text><text class="s" x="1015" y="591" text-anchor="middle">Meta · Google</text>
+
+   <g class="ar"><path d="M290 80V108" marker-end="url(#a3)"/><path d="M700 80V108" marker-end="url(#a3)"/><path d="M700 160V186" marker-end="url(#a3)"/></g>
+   <g class="ari"><path d="M290 160V186" marker-end="url(#a3i)"/><path d="M247 252V280" marker-end="url(#a3i)"/><path d="M247 344V370" marker-end="url(#a3i)"/><path d="M354 403H388" marker-end="url(#a3i)"/><path d="M604 403H638" marker-end="url(#a3i)"/><path d="M854 403H888" marker-end="url(#a3i)"/></g>
+   <g class="arm"><path d="M800 252V280" marker-end="url(#a3m)"/><path d="M640 313H606" marker-end="url(#a3m)"/><path d="M497 282V254" marker-end="url(#a3m)"/></g>
+   <g><circle class="bdm" cx="800" cy="266" r="9"/><text class="bt" x="800" y="270">1</text><circle class="bdm" cx="623" cy="313" r="9"/><text class="bt" x="623" y="317">2</text><circle class="bdm" cx="497" cy="268" r="9"/><text class="bt" x="497" y="272">3</text>
+   <circle class="bdi" cx="290" cy="173" r="9"/><text class="bt" x="290" y="177">4</text><circle class="bdi" cx="247" cy="266" r="9"/><text class="bt" x="247" y="270">5</text><circle class="bdi" cx="247" cy="358" r="9"/><text class="bt" x="247" y="362">6</text><circle class="bdi" cx="371" cy="403" r="9"/><text class="bt" x="371" y="407">7</text><circle class="bdi" cx="621" cy="403" r="9"/><text class="bt" x="621" y="407">8</text><circle class="bdi" cx="871" cy="403" r="9"/><text class="bt" x="871" y="407">9</text></g>
+  </svg>
+  </div>
+  <div class="swipe">Swipe sideways to see the full diagram.</div>
+  <figcaption>Madder boxes are the VASTRA parts you already have; indigo marks the shopper-facing parts. The engine calls the low-cost LLM through the model gateway, and every service writes to tenant-scoped data.</figcaption>
+ </figure>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px;margin-top:22px}
+ol.flow{margin:8px 0 0;padding-left:0;list-style:none;counter-reset:f}
+ol.flow li{position:relative;padding:6px 0 6px 38px;font-size:15.5px}
+ol.flow li::before{content:attr(data-n);position:absolute;left:0;top:7px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 12px var(--sans)}
+ol.m li::before{background:var(--madder)}ol.i li::before{background:var(--indigo)}ol.o li::before{background:var(--mari)}
+ul.tight{margin:8px 0;padding-left:20px}ul.tight li{margin:4px 0;font-size:15.5px}
+</style>
+<section class="band" style="padding-top:0"><div class="in">
+ <div class="two">
+  <div>
+   <h3>Listing a new kurta</h3>
+   <ol class="flow m">
+    <li data-n="1">The seller uploads front, back and label photos in the console. The VASTRA journey runs: quality, attributes, label evidence, draft, validation.</li>
+    <li data-n="2">The reviewer approves. The record is published to Product &amp; search with its evidence-backed attributes.</li>
+    <li data-n="3">The storefront shows it with filters shoppers use: fabric from the label, neckline, sleeve length, work type, occasion.</li>
+   </ol>
+  </div>
+  <div>
+   <h3>Selling it</h3>
+   <ol class="flow i">
+    <li data-n="4">A shopper opens brand.vastra.store from an Instagram post. The host name selects the tenant and its theme.</li>
+    <li data-n="5">Cart and checkout capture the address and check COD eligibility for the PIN code.</li>
+    <li data-n="6">Payment goes through the seller's own gateway account, so the money never sits with Feuji.</li>
+    <li data-n="7">An order is created and a GST invoice is issued under the seller's GSTIN.</li>
+    <li data-n="8">A shipping label is booked through a logistics aggregator, and tracking is stored on the order.</li>
+    <li data-n="9">The shopper gets WhatsApp updates; returns and RTO flow back into Orders.</li>
+   </ol>
+  </div>
+ </div>
+ <div class="two">
+  <div class="card"><h3>Build vs buy for Model A</h3>
+   <ul class="tight">
+    <li><b>Build:</b> storefront themes, catalogue studio, attribute-driven search, VASTRA integration. This is your edge.</li>
+    <li><b>Adopt open source:</b> cart, checkout, orders, returns from a headless engine such as Medusa or Saleor, run multi-tenant.</li>
+    <li><b>Integrate:</b> payments (Razorpay, PayU, Cashfree), shipping (Shiprocket, Delhivery), WhatsApp through a Business Solution Provider, search (Meilisearch).</li>
+   </ul></div>
+  <div class="card"><h3>Keep money and liability with the seller</h3>
+   <ul class="tight">
+    <li>Each seller connects their own payment-gateway account. If Feuji collected and settled funds for sellers, payment-aggregator regulation would come into scope.</li>
+    <li>The seller is the merchant of record: invoices carry their GSTIN, and returns follow their policy.</li>
+    <li>Shopper data belongs to the seller's shop; Feuji processes it under a data processing agreement aligned with the DPDP Act.</li>
+   </ul></div>
+ </div>
+ <p class="small mute">These are architecture considerations, not legal advice. Confirm the payment and data-protection position with your legal and finance teams before launch.</p>
+</div></section>
+
+<section class="band" id="model-b" style="background:var(--paper)"><div class="in">
+ <h2>Model B keeps the seller in their own admin, and VASTRA works behind it</h2>
+ <p class="mute">Each kind of seller site connects through a connector. All of them talk to the same API, so the engine never needs to know which platform a style came from.</p>
+ <figure>
+  <div class="scroll">
+  <svg class="d" viewBox="0 0 1120 560" role="img" aria-label="Model B architecture: seller's Shopify, WooCommerce, custom site, marketplace panels or spreadsheet connect through connectors to the VASTRA API gateway, job queue, catalogue engine, human review, mapping layer and write-back, which returns approved listings to the seller's site.">
+   <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="a4m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--madder)"/></marker></defs>
+   <rect class="ct" x="16" y="36" width="284" height="484" rx="14"/><text class="h" x="32" y="60">Seller's own stack</text>
+   <rect class="bx" x="32" y="72" width="252" height="58" rx="10"/><text class="t" x="158" y="96" text-anchor="middle">Shopify store</text><text class="s" x="158" y="115" text-anchor="middle">Products · collections</text>
+   <rect class="bx" x="32" y="150" width="252" height="58" rx="10"/><text class="t" x="158" y="174" text-anchor="middle">WooCommerce site</text><text class="s" x="158" y="193" text-anchor="middle">WordPress</text>
+   <rect class="bx" x="32" y="228" width="252" height="58" rx="10"/><text class="t" x="158" y="252" text-anchor="middle">Custom site or ERP</text><text class="s" x="158" y="271" text-anchor="middle">In-house developer</text>
+   <rect class="bx" x="32" y="306" width="252" height="58" rx="10"/><text class="t" x="158" y="330" text-anchor="middle">Marketplace seller panels</text><text class="s" x="158" y="349" text-anchor="middle">Myntra · Ajio · Amazon · Meesho</text>
+   <rect class="bx" x="32" y="384" width="252" height="58" rx="10"/><text class="t" x="158" y="408" text-anchor="middle">Google Sheet or CSV</text><text class="s" x="158" y="427" text-anchor="middle">No developer needed</text>
+   <text class="s" x="158" y="478" text-anchor="middle">Shoppers keep buying on the</text><text class="s" x="158" y="496" text-anchor="middle">seller's site; nothing migrates</text>
+
+   <text class="s" x="320" y="24" text-anchor="middle">styles in ⇄ listings out</text>
+   <rect class="ct" x="340" y="36" width="280" height="484" rx="14"/><text class="h" x="356" y="60" dx="0">Connectors</text>
+   <rect class="mb" x="356" y="72" width="248" height="58" rx="10"/><text class="t" x="480" y="96" text-anchor="middle">Shopify app</text><text class="s" x="480" y="115" text-anchor="middle">OAuth · Admin API · webhooks</text>
+   <rect class="mb" x="356" y="150" width="248" height="58" rx="10"/><text class="t" x="480" y="174" text-anchor="middle">WooCommerce plugin</text><text class="s" x="480" y="193" text-anchor="middle">REST API keys</text>
+   <rect class="mb" x="356" y="228" width="248" height="58" rx="10"/><text class="t" x="480" y="252" text-anchor="middle">REST API + JS widget</text><text class="s" x="480" y="271" text-anchor="middle">SDK · embeddable upload + review</text>
+   <rect class="mb" x="356" y="306" width="248" height="58" rx="10"/><text class="t" x="480" y="330" text-anchor="middle">Feed builder</text><text class="s" x="480" y="349" text-anchor="middle">Marketplace templates</text>
+   <rect class="mb" x="356" y="384" width="248" height="58" rx="10"/><text class="t" x="480" y="408" text-anchor="middle">Bulk import</text><text class="s" x="480" y="427" text-anchor="middle">CSV · Google Sheets</text>
+   <g class="ar"><path d="M286 101H354" marker-start="url(#a4)" marker-end="url(#a4)"/><path d="M286 179H354" marker-start="url(#a4)" marker-end="url(#a4)"/><path d="M286 257H354" marker-start="url(#a4)" marker-end="url(#a4)"/><path d="M286 335H354" marker-start="url(#a4)" marker-end="url(#a4)"/><path d="M286 413H354" marker-start="url(#a4)" marker-end="url(#a4)"/>
+   <path d="M604 101H640M604 179H640M604 257H640M604 335H640M604 413H640M640 101V430"/><path d="M640 101H674" marker-end="url(#a4)"/></g>
+
+   <rect class="ct" x="660" y="36" width="444" height="484" rx="14"/><text class="h" x="676" y="60">VASTRA Engine · shared platform</text>
+   <rect class="bx" x="676" y="72" width="412" height="58" rx="10"/><text class="t" x="882" y="96" text-anchor="middle">API gateway</text><text class="s" x="882" y="115" text-anchor="middle">Keys or OAuth · tenant · rate limit · plan quota</text>
+   <rect class="bx" x="676" y="150" width="196" height="58" rx="10"/><text class="t" x="774" y="174" text-anchor="middle">Job queue</text><text class="s" x="774" y="193" text-anchor="middle">202 + job id</text>
+   <rect class="bx" x="892" y="150" width="196" height="58" rx="10"/><text class="t" x="990" y="174" text-anchor="middle">Developer portal</text><text class="s" x="990" y="193" text-anchor="middle">Keys · docs · sandbox · logs</text>
+   <rect class="en" x="676" y="228" width="412" height="92" rx="10"/><text class="t" x="882" y="254" text-anchor="middle">VASTRA catalogue engine</text><text class="s" x="882" y="276" text-anchor="middle">Quality · visual agent · evidence agent · writer · validation</text><text x="882" y="302" text-anchor="middle" font-size="12.5">Same LangGraph workflow as Model A</text>
+   <rect class="bx" x="676" y="340" width="196" height="58" rx="10"/><text class="t" x="774" y="364" text-anchor="middle">Human review</text><text class="s" x="774" y="383" text-anchor="middle">Console or embedded widget</text>
+   <rect class="bx" x="892" y="340" width="196" height="58" rx="10"/><text class="t" x="990" y="364" text-anchor="middle">Mapping layer</text><text class="s" x="990" y="383" text-anchor="middle">Per-destination field maps</text>
+   <rect class="bx" x="676" y="418" width="196" height="58" rx="10"/><text class="t" x="774" y="442" text-anchor="middle">Usage metering</text><text class="s" x="774" y="461" text-anchor="middle">Billed per approved listing</text>
+   <rect class="mb" x="892" y="418" width="196" height="58" rx="10"/><text class="t" x="990" y="442" text-anchor="middle">Write-back</text><text class="s" x="990" y="461" text-anchor="middle">API · webhooks · files</text>
+   <g class="arm"><path d="M774 130V148" marker-end="url(#a4m)"/><path d="M774 208V226" marker-end="url(#a4m)"/><path d="M774 320V338" marker-end="url(#a4m)"/><path d="M872 369H890" marker-end="url(#a4m)"/><path d="M990 398V416" marker-end="url(#a4m)"/><path d="M990 476V500H640V434" marker-end="url(#a4m)"/></g>
+   <g><circle class="bdm" cx="657" cy="101" r="9"/><text class="bt" x="657" y="105">1</text><circle class="bdm" cx="755" cy="139" r="9"/><text class="bt" x="755" y="143">2</text><circle class="bdm" cx="755" cy="217" r="9"/><text class="bt" x="755" y="221">3</text><circle class="bdm" cx="755" cy="329" r="9"/><text class="bt" x="755" y="333">4</text><circle class="bdm" cx="1009" cy="407" r="9"/><text class="bt" x="1009" y="411">5</text><circle class="bdm" cx="940" cy="500" r="9"/><text class="bt" x="940" y="504">6</text></g>
+   <text class="s" x="700" y="515">write back approved listing</text>
+  </svg>
+  </div>
+  <div class="swipe">Swipe sideways to see the full diagram.</div>
+  <figcaption>Write-back is idempotent: each approved version carries an idempotency key, so a retried webhook or a double click never creates a duplicate product on the seller's store. Outbound webhooks are signed with HMAC so the seller's site can verify they came from VASTRA.</figcaption>
+ </figure>
+ <div class="two">
+  <div>
+   <h3>Example: a Shopify seller adds a lehenga</h3>
+   <ol class="flow m">
+    <li data-n="1">The seller creates a draft product with photos in Shopify. The VASTRA app's product webhook calls the API gateway with the shop's token.</li>
+    <li data-n="2">The gateway resolves the tenant, checks the plan quota, queues a job and returns a job id.</li>
+    <li data-n="3">The engine fetches the images, runs quality checks and the agents, and reads the label photo if there is one.</li>
+    <li data-n="4">The seller reviews conflicts inside the VASTRA app screen embedded in Shopify admin, then approves.</li>
+    <li data-n="5">The mapping layer turns the record into Shopify's shape: title, description, tags, product options and metafields for fabric, neckline and work type.</li>
+    <li data-n="6">Write-back updates the draft product through the Admin API and marks it ready. The seller publishes it as usual, and the listing is counted for billing.</li>
+   </ol>
+  </div>
+  <div>
+   <h3>Connector order, by expected demand</h3>
+   <ol class="flow o">
+    <li data-n="1"><b>CSV and Google Sheets import, plus marketplace feed files.</b> No developer needed; covers sellers who live on marketplaces.</li>
+    <li data-n="2"><b>Shopify app.</b> A common choice for D2C ethnic labels; listing on the Shopify App Store adds a second acquisition channel.</li>
+    <li data-n="3"><b>WooCommerce plugin.</b> For WordPress-based shops.</li>
+    <li data-n="4"><b>REST API, SDK and JS widget.</b> For custom sites and agencies; the widget gives them VASTRA's upload and review screens without building UI.</li>
+   </ol>
+   <p class="small mute">Check each platform's current app-review and API rules before you start the build; both change over time.</p>
+  </div>
+ </div>
+</div></section>
+
+<style>
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:20px}
+.dl .card h3{font-size:17.5px}
+</style>
+<section class="band" id="shared"><div class="in">
+ <h2>The shared platform carries tenancy, billing and trust for both models</h2>
+ <div class="dl">
+  <div class="card"><h3>Multi-tenancy</h3><ul class="tight"><li>One PostgreSQL database; every row carries tenant_id, enforced with row-level security.</li><li>Storage paths and CDN keys prefixed by tenant.</li><li>Per-tenant versioned config: categories, channel rules, banned claims, brand voice.</li><li>Per-tenant job quotas so one big upload can't slow everyone else.</li></ul></div>
+  <div class="card"><h3>Identity and roles</h3><ul class="tight"><li>Seller login by phone OTP or Google; roles of owner, catalogue editor and reviewer.</li><li>Model B machine access by API key or OAuth client, scoped to one tenant.</li><li>Model A shopper accounts are separate per tenant's shop.</li></ul></div>
+  <div class="card"><h3>Plans and metering</h3><ul class="tight"><li>Plans set listings per month, users, connectors and storefront access.</li><li>A listing is counted only when approved; reruns of the same version are free.</li><li>Overage is billed or soft-blocked; usage is shown live in the console.</li><li>GST invoice issued for every subscription charge.</li></ul></div>
+  <div class="card"><h3>Model gateway</h3><ul class="tight"><li>Gemini 2.5 Flash-Lite by default; swappable for OpenRouter or a self-hosted Llama 3.2 Vision.</li><li>One image per call, 768 px downscale, JSON schema, at most 2 repairs.</li><li>Token and cost logged per tenant, per listing.</li></ul></div>
+  <div class="card"><h3>Security and compliance</h3><ul class="tight"><li>Upload quarantine, file-type checks, EXIF stripping.</li><li>Data hosted in an Indian region, for example GCP Mumbai.</li><li>DPDP Act: consent, purpose limits and deletion on request; data processing agreements with sellers.</li><li>Audit trail of every attribute, approval and export.</li></ul></div>
+  <div class="card"><h3>Operations</h3><ul class="tight"><li>Feuji admin console: tenants, plans, failed jobs, webhook replays.</li><li>OpenTelemetry tracing and per-tenant dashboards.</li><li>In-app support with WhatsApp handoff; most of this segment prefers it to email.</li></ul></div>
+ </div>
+</div></section>
+
+<style>
+.road{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:20px}
+.ph{border-top:5px solid var(--madder);border-radius:12px;background:var(--card);border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px}
+.ph:nth-child(2){border-top-color:var(--mari)}.ph:nth-child(3){border-top-color:var(--indigo)}.ph:nth-child(4){border-top-color:var(--line2)}
+.ph .w{font-size:13.5px;color:var(--mute);font-weight:600}.ph h3{font-size:18px;margin:4px 0 6px}
+</style>
+<section class="band" id="roadmap" style="background:var(--paper)"><div class="in">
+ <h2>Sell Model B within two months, and add the storefront once sellers ask for it</h2>
+ <div class="road">
+  <div class="ph"><div class="w">Now</div><h3>Engine ready</h3><ul class="tight"><li>Multi-tenant VASTRA engine, agents, review, export</li><li>Demo portal and code repository</li></ul></div>
+  <div class="ph"><div class="w">Weeks 1–8</div><h3>Subscribe and connect</h3><ul class="tight"><li>Landing page, trial, Razorpay subscriptions, tenant provisioning</li><li>CSV and Sheets import, marketplace feed files</li><li>Public REST API, webhooks, usage metering</li><li>First social campaign to 3–5 design-partner sellers</li></ul></div>
+  <div class="ph"><div class="w">Weeks 6–14</div><h3>Plug into their stores</h3><ul class="tight"><li>Shopify app with embedded review screen</li><li>WooCommerce plugin and JS widget</li><li>Developer portal and sandbox</li></ul></div>
+  <div class="ph"><div class="w">Weeks 12–24</div><h3>VASTRA Store</h3><ul class="tight"><li>Headless commerce engine, multi-tenant</li><li>Themes, attribute filters, checkout, COD</li><li>Seller's own payment gateway, shipping, GST invoices, WhatsApp</li></ul></div>
+ </div>
+ <p class="note">Overlapping phases assume two small parallel squads. Treat the weeks as planning estimates to revisit after the first design-partner sellers are live.</p>
+</div></section>
+
+<footer class="band" style="padding-top:20px;padding-bottom:36px"><div class="in"><p class="small mute">VASTRA AI · Feuji AI Practice. Architecture proposal for discussion. Model prices are third-party listings at the time of the earlier analysis; confirm them with the provider.</p></div></footer>
+
+<script>{const lab=()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}};lab();const mo=new MutationObserver(lab);mo.observe(document.body,{childList:true,subtree:true})}</script>
+</body>
+</html>

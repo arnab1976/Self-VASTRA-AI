@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import FashionCategories from "@/components/FashionCategories";
+import GoToMarket from "@/components/GoToMarket";
 import HeroArt from "@/components/HeroArt";
 import JourneyPreview from "@/components/JourneyPreview";
 import Reveal from "@/components/Reveal";
@@ -80,20 +81,21 @@ export default function Home() {
     }
   }, []);
 
-  const switchTab = (tab: "overview" | "architecture") => {
+  const switchTab = (tab: "overview" | "architecture", target = "tab-top") => {
     setHomeTab(tab);
-    if (typeof window !== "undefined") {
-      const url = tab === "architecture" ? "/?tab=architecture#tabs" : "/#tabs";
-      window.history.replaceState(null, "", url);
-    }
+    if (typeof window === "undefined") return;
+    const url = tab === "architecture" ? `/?tab=architecture#${target}` : `/#${target}`;
+    window.history.replaceState(null, "", url);
+    // The target section only exists after the tab content re-renders, and sections above it
+    // can grow while the smooth scroll runs, so the scroll is repeated once it settles.
+    const scroll = () => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.setTimeout(scroll, 50);
+    window.setTimeout(scroll, 1100);
   };
 
-  const showFit = () => {
-    setHomeTab("overview");
-    if (typeof window === "undefined") return;
-    window.history.replaceState(null, "", "/#fit");
-    window.requestAnimationFrame(() => document.getElementById("fit")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
+  const showFit = () => switchTab("overview", "fit");
+  const showGtm = () => switchTab("overview", "gtm");
+  const showHow = () => switchTab("overview", "how");
 
   return (
     <main>
@@ -118,8 +120,9 @@ export default function Home() {
               <button onClick={() => switchTab("architecture")} className="btn btn-lg border-accent text-accent hover:bg-accentSoft">
                 Solution Architecture
               </button>
-              <a href="#how" onClick={() => switchTab("overview")} className="btn btn-lg">See how it works</a>
+              <button type="button" onClick={showHow} className="btn btn-lg">See how it works</button>
               <button type="button" onClick={showFit} className="btn btn-lg">Is this for you?</button>
+              <button type="button" onClick={showGtm} className="btn btn-lg">Go-to-market</button>
             </motion.div>
             <motion.dl className="mt-10 flex flex-wrap gap-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }}>
               {[["7", "guided steps"], ["3 of 8", "nodes call an LLM"], ["≈ $0.0009", "LLM cost per SKU"]].map(([b, s]) => (
@@ -167,6 +170,8 @@ export default function Home() {
         </div>
       </div>
 
+      <div id="tab-top" className="scroll-mt-28" />
+
       {/* TAB CONTENT: SOLUTION ARCHITECTURE */}
       {homeTab === "architecture" && (
         <section className="bg-bg">
@@ -199,6 +204,20 @@ export default function Home() {
                   View Solution Architecture Tab <ArrowRight size={14} />
                 </button>
               </div>
+            </div>
+          </section>
+
+          {/* GO-TO-MARKET */}
+          <section id="gtm" className="scroll-mt-28 border-b border-line bg-surface py-12">
+            <div className="wrap">
+              <div className="mb-6 grid gap-4 lg:grid-cols-[280px_1fr]">
+                <div><div className="eyebrow">Go-to-market</div><h2 className="mt-2 text-3xl font-bold">One engine, two front doors</h2></div>
+                <p className="max-w-[62ch] text-ink2">
+                  Model A is a hosted VASTRA Store for sellers without a website. Model B is the VASTRA Engine behind a seller&apos;s own Shopify,
+                  WooCommerce or custom site. Open the interactive page or the diagram to see the funnel, both models, the shared platform and the roadmap.
+                </p>
+              </div>
+              <GoToMarket />
             </div>
           </section>
 
@@ -287,7 +306,7 @@ export default function Home() {
                 </p>
               </Reveal>
               <Reveal>
-                <FashionCategories onSchema={setIntakeSchema} />
+                <FashionCategories onSchema={(s) => s && setIntakeSchema(s)} />
               </Reveal>
             </div>
           </section>
@@ -309,7 +328,7 @@ export default function Home() {
           </section>
 
           {/* ANIMATED JOURNEY */}
-          <section id="how" className="border-b border-line py-16">
+          <section id="how" className="scroll-mt-28 border-b border-line py-16">
             <div className="wrap">
               <Reveal className="mb-8 grid gap-4 lg:grid-cols-[280px_1fr]">
                 <div><div className="eyebrow">05 · The journey</div><h2 className="mt-2 text-3xl font-bold">Seven steps, one record</h2></div>
